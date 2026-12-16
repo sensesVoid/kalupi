@@ -26,4 +26,30 @@ interface TransactionDao {
 
     @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
     fun observeAll(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT COUNT(*) FROM txn")
+    suspend fun count(): Int
+
+    @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
+    suspend fun all(): List<TransactionEntity>
+
+    @Insert
+    suspend fun insertPair(out: TransactionEntity, into: TransactionEntity)
+
+    @Query("DELETE FROM txn WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE txn SET accountId = :accountId, kind = :kind, amountCentavos = :amountCentavos, date = :txDate, categoryId = :categoryId, transferGroupId = :transferGroupId, payee = :payee, note = :note, createdAt = :createdAt WHERE id = :id")
+    suspend fun update(
+        id: String,
+        accountId: String,
+        kind: String,
+        amountCentavos: Long,
+        categoryId: String?,
+        transferGroupId: String?,
+        payee: String,
+        note: String?,
+        txDate: String,
+        createdAt: String,
+    )
 }
