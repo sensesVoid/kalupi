@@ -13,15 +13,20 @@ object Ledger {
             balance + SignRules.delta(accountType, tx.kind, tx.amount)
         }
 
-    // null means no envelope effect, distinct from a zero effect.
+    // null means no envelope effect, distinct from a zero effect. Every kind is listed so a
+    // new kind cannot slip into an else and silently reach an envelope.
     fun envelopeDelta(tx: Transaction): Money? = when (tx.kind) {
         TransactionKind.INCOME, TransactionKind.LOAN_PROCEEDS,
         TransactionKind.TRANSFER_OUT, TransactionKind.TRANSFER_IN -> null
-        else -> tx.amount * SignRules.direction(tx.kind)
+        TransactionKind.EXPENSE, TransactionKind.DEBT_PAYMENT,
+        TransactionKind.ADJUSTMENT_DECREASE -> -tx.amount
+        TransactionKind.REFUND, TransactionKind.ADJUSTMENT_INCREASE -> tx.amount
     }
 
     fun affectsReadyToAssign(tx: Transaction): Money = when (tx.kind) {
         TransactionKind.INCOME, TransactionKind.LOAN_PROCEEDS -> tx.amount
-        else -> Money.ZERO
+        TransactionKind.EXPENSE, TransactionKind.REFUND, TransactionKind.TRANSFER_OUT,
+        TransactionKind.TRANSFER_IN, TransactionKind.DEBT_PAYMENT,
+        TransactionKind.ADJUSTMENT_INCREASE, TransactionKind.ADJUSTMENT_DECREASE -> Money.ZERO
     }
 }
