@@ -14,7 +14,7 @@ class AppContainer(context: Context) {
     private val database: KalupiDatabase = KalupiDatabaseFactory.create(context)
 
     val accountRepository = AccountRepository(database.accountDao())
-    val transactionRepository = TransactionRepository(database.transactionDao())
+    val transactionRepository = TransactionRepository(database.transactionDao(), database.accountDao())
     val budgetRepository = BudgetRepository(
         accountDao = database.accountDao(),
         transactionDao = database.transactionDao(),

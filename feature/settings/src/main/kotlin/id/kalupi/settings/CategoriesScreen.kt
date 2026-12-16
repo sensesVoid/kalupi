@@ -43,6 +43,7 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle(initialValue = CategoriesUiState(emptyList()))
     var showAdd by remember { mutableStateOf(false) }
+    var archiveError by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -74,7 +75,12 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
                             )
                             IconButton(
                                 enabled = row.available.isZero(),
-                                onClick = { scope.launch { viewModel.archive(row.category.id) } },
+                                onClick = {
+                                    scope.launch {
+                                        viewModel.archive(row.category.id)
+                                            .onFailure { archiveError = it.message ?: "cannot archive" }
+                                    }
+                                },
                             ) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Archive ${row.category.name}")
                             }
@@ -93,6 +99,15 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
                 scope.launch { viewModel.add(name, type, group, rollover, target, date) }
                 showAdd = false
             },
+        )
+    }
+
+    archiveError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { archiveError = null },
+            title = { Text("Cannot archive") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { archiveError = null }) { Text("OK") } },
         )
     }
 }

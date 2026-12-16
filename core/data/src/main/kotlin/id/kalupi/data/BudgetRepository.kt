@@ -61,7 +61,7 @@ class BudgetRepository(
     }
 
     fun observeCategories(): Flow<List<Category>> =
-        categoryDao.observeAll().map { rows -> rows.map { it.toCategory() } }
+        categoryDao.observeAll().map { rows -> rows.filterNot { it.archived }.map { it.toCategory() } }
 
     fun observeSchedules(): Flow<List<PaySchedule>> =
         payScheduleDao.observeAll().map { rows -> rows.map { it.toPaySchedule() } }
@@ -80,13 +80,13 @@ class BudgetRepository(
         }.filterNot { it.category.archived }
     }
 
-    // Archiving with money is blocked (spec §7.5): the balance must move first.
+    // Archiving with money is blocked (spec §7.5): the balance must move first. One read of the
+    // envelopes flow gives the category and its available amount from the same emission.
     suspend fun archiveCategory(id: String) {
-        val category = observeCategories().first().singleOrNull { it.id == id } ?: error("unknown category $id")
-        val allocations = allocationDao.observeAll().first().map { it.toAllocation() }
-        val transactions = transactionDao.observeAll().first().map { it.toTransaction() }
-        val available = EnvelopeEngine.available(category, allocations, transactions)
-        require(available.isZero()) { "a category holding ${MoneyFormatter.format(available)} cannot be archived" }
+        val row = observeEnvelopes().first().singleOrNull { it.category.id == id } ?: error("unknown category $id")
+        require(row.available.isZero()) {
+            "a category holding ${MoneyFormatter.format(row.available)} cannot be archived"
+        }
         categoryDao.archive(id)
     }
 

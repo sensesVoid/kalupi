@@ -47,6 +47,7 @@ fun AccountsScreen(viewModel: AccountsViewModel, onBack: () -> Unit) {
         initialValue = AccountsUiState(emptyList(), canAdd = true),
     )
     var showAdd by remember { mutableStateOf(false) }
+    var archiveError by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -71,7 +72,12 @@ fun AccountsScreen(viewModel: AccountsViewModel, onBack: () -> Unit) {
                             Text(MoneyFormatter.format(row.balance))
                             IconButton(
                                 enabled = row.balance.isZero(),
-                                onClick = { scope.launch { viewModel.archive(row.account.id) } },
+                                onClick = {
+                                    scope.launch {
+                                        viewModel.archive(row.account.id)
+                                            .onFailure { archiveError = it.message ?: "cannot archive" }
+                                    }
+                                },
                             ) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Archive ${row.account.name}")
                             }
@@ -90,6 +96,15 @@ fun AccountsScreen(viewModel: AccountsViewModel, onBack: () -> Unit) {
                 scope.launch { viewModel.add(name, type, opening) }
                 showAdd = false
             },
+        )
+    }
+
+    archiveError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { archiveError = null },
+            title = { Text("Cannot archive") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { archiveError = null }) { Text("OK") } },
         )
     }
 }
