@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalupi — three directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Nunito:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --forest: #14251E;
+    --canvas: #F5F3EC;
+    --sage: #C6D9C9;
+    --amber: #D6A85D;
+    --graphite: #242824;
+    --muted: #858B85;
+  }
+  body {
+    background: #22251f;
+    background-image: radial-gradient(circle at 20% 0%, #2c3026 0%, #22251f 55%);
+    font-family: 'Inter', system-ui, sans-serif;
+    color: #E8E6DF;
+    padding: 56px 40px 80px;
+    min-height: 100vh;
+  }
+  .page-head { max-width: 1320px; margin: 0 auto 52px; }
+  .page-head h1 {
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-size: 40px; font-weight: 400; letter-spacing: -0.01em;
+    color: #F2EFE6;
+  }
+  .page-head p {
+    margin-top: 10px; font-size: 14px; line-height: 1.65; color: #9BA096;
+    max-width: 660px;
+  }
+  .page-head .tag {
+    display: inline-block; margin-bottom: 18px; padding: 5px 12px;
+    border: 1px solid #3d4238; border-radius: 100px;
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: #B9A275;
+  }
+  .row {
+    display: flex; gap: 44px; justify-content: center; align-items: flex-start;
+    flex-wrap: wrap; max-width: 1320px; margin: 0 auto;
+  }
+  .col { width: 390px; flex: 0 0 auto; }
+  .col-meta { margin-bottom: 20px; padding-left: 2px; }
+  .col-meta .name {
+    font-family: 'Instrument Serif', Georgia, serif;
+    font-size: 25px; color: #EFEBE0; letter-spacing: 0.01em;
+  }
+  .col-meta .intent {
+    margin-top: 6px; font-size: 12px; line-height: 1.6; color: #8B9187; max-width: 330px;
+  }
+  .col-meta .swatches { display: flex; gap: 6px; margin-top: 12px; }
+  .col-meta .sw { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.12); }
+
+  /* ---------- device shell ---------- */
+  .phone {
+    width: 390px; height: 844px; border-radius: 46px; padding: 11px;
+    background: linear-gradient(160deg, #3a3d36, #1c1e1a);
+    box-shadow: 0 40px 80px -20px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  .phone-inner {
+    width: 100%; height: 100%; border-radius: 36px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column;
+  }
+  .statusbar {
+    height: 42px; flex: 0 0 42px; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 24px; padding-top: 6px;
+    font-size: 11px; letter-spacing: 0.02em;
+  }
+  .statusbar .icons { display: flex; align-items: center; gap: 5px; }
+  .sig { display: flex; align-items: flex-end; gap: 2px; height: 9px; }
+  .sig i { display: block; width: 2.5px; background: currentColor; border-radius: 1px; }
+  .sig i:nth-child(1) { height: 3px; } .sig i:nth-child(2) { height: 5px; }
+  .sig i:nth-child(3) { height: 7px; } .sig i:nth-child(4) { height: 9px; }
+  .batt { width: 20px; height: 10px; border: 1px solid currentColor; border-radius: 2.5px; position: relative; opacity: 0.8; }
+  .batt::after { content: ''; position: absolute; inset: 1.5px; right: 5px; background: currentColor; border-radius: 1px; }
+  .batt::before { content: ''; position: absolute; right: -3px; top: 3px; width: 1.5px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+  .screen { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* ================= 1. EDITORIAL LEDGER ================= */
+  .ed { background: var(--canvas); color: var(--graphite); }
+  .ed .statusbar { color: var(--graphite); opacity: 0.55; }
+  .ed .screen { padding: 0 24px; }
+  .ed .masthead {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: 12px; border-bottom: 1.5px solid var(--forest);
+  }
+  .ed .wordmark {
+    font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.34em; text-transform: uppercase; color: var(--forest);
+  }
+  .ed .edition { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--muted); letter-spacing: 0.06em; }
+  .ed .hero { padding: 26px 0 24px; border-bottom: 1px solid #D9D5C7; }
+  .ed .kicker {
+    font-size: 9.5px; font-weight: 600; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .ed .big {
+    font-family: 'Instrument Serif', Georgia, serif; font-size: 74px; line-height: 1;
+    letter-spacing: -0.025em; color: var(--forest); margin-top: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ed .big .cur { font-size: 42px; vertical-align: 12px; margin-right: 2px; color: #4a5a4f; }
+  .ed .until {
+    font-family: 'Instrument Serif', Georgia, serif; font-style: italic;
+    font-size: 17px; color: #5C6B60; margin-top: 10px;
+  }
+  .ed .accounts { padding: 18px 0 20px; border-bottom: 1px solid #D9D5C7; }
+  .ed .acct-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; }
+  .ed .acct-row .n { font-size: 12.5px; color: #4a5148; }
+  .ed .acct-row .v {
+    font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+    font-variant-numeric: tabular-nums; color: var(--graphite);
+  }
+  .ed .sec-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 20px 0 8px;
+  }
+  .ed .sec-head .l { font-size: 9.5px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+  .ed .sec-head .r { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--muted); }
+  .ed .env { display: flex; align-items: baseline; padding: 9px 0; border-bottom: 1px dotted #C9C4B4; }
+  .ed .env .name { font-size: 13px; color: var(--graphite); flex: 1; }
+  .ed .env .dots { flex: 1; border-bottom: 1px dotted #BDB8A6; margin: 0 10px 4px; }
+  .ed .env .amt {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; font-variant-numeric: tabular-nums;
+    color: var(--forest); min-width: 62px; text-align: right;
+  }
+  .ed .env.sub .name { color: var(--muted); font-style: italic; }
+  .ed .env.sub .amt { color: var(--muted); }
+  .ed .due { margin-top: auto; padding-bottom: 14px; }
+  .ed .due-item { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-top: 1px solid #D9D5C7; }
+  .ed .due-item .n { font-size: 12.5px; color: var(--graphite); }
+  .ed .due-item .n em { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 7px; }
+  .ed .due-item .v { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .ed .nav {
+    display: flex; justify-content: space-between; padding: 13px 2px 20px;
+    border-top: 1.5px solid var(--forest);
+  }
+  .ed .nav span {
+    font-size: 9px; font-weight: 600; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted);
+  }
+  .ed .nav span.on { color: var(--forest); box-shadow: 0 8px 0 -6px var(--amber); padding-bottom: 6px; }
+
+  /* ================= 2. KANTO WARM ================= */
+  .kw { background: #FBF7EE; color: #24312A; font-family: 'Nunito', sans-serif; }
+  .kw .statusbar { color: #24312A; opacity: 0.5; }
+  .kw .screen { padding: 0 20px; }
+  .kw .greet { padding: 10px 2px 16px; }
+  .kw .greet .hi { font-size: 12px; font-weight: 700; color: #8A9188; letter-spacing: 0.04em; }
+  .kw .greet .nm { font-size: 21px; font-weight: 800; color: #1B2A22; margin-top: 2px; letter-spacing: -0.01em; }
+  .kw .hero {
+    background: #14251E; border-radius: 26px; padding: 22px 22px 18px; color: #F3F0E6;
+    box-shadow: 0 16px 32px -14px rgba(20,37,30,0.55); position: relative; overflow: hidden;
+  }
+  .kw .hero::after {
+    content: ''; position: absolute; width: 150px; height: 150px; right: -46px; top: -56px;
+    border-radius: 50%; background: radial-gradient(circle, rgba(214,168,93,0.30), transparent 68%);
+  }
+  .kw .hero .lab { font-size: 10.5px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: #A9BAAE; }
+  .kw .hero .amt {
+    font-size: 52px; font-weight: 800; line-height: 1; margin-top: 10px;
+    letter-spacing: -0.035em; font-variant-numeric: tabular-nums;
+  }
+  .kw .hero .amt .cur { font-size: 30px; font-weight: 700; opacity: 0.85; margin-right: 1px; }
+  .kw .hero .sub { font-size: 13px; font-weight: 600; color: #B9C7BB; margin-top: 6px; }
+  .kw .bar { height: 6px; border-radius: 100px; background: rgba(255,255,255,0.14); margin-top: 16px; overflow: hidden; }
+  .kw .bar i { display: block; height: 100%; width: 47%; background: var(--amber); border-radius: 100px; }
+  .kw .hero .foot { display: flex; justify-content: space-between; margin-top: 9px; font-size: 10.5px; font-weight: 700; color: #94A79A; }
+  .kw .sec { display: flex; justify-content: space-between; align-items: baseline; padding: 22px 2px 10px; }
+  .kw .sec .l { font-size: 14px; font-weight: 800; color: #1B2A22; letter-spacing: -0.01em; }
+  .kw .sec .r { font-size: 11.5px; font-weight: 700; color: #A8823F; }
+  .kw .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kw .chip {
+    background: #FFFFFF; border-radius: 18px; padding: 13px 14px;
+    box-shadow: 0 4px 12px -6px rgba(36,49,42,0.14);
+  }
+  .kw .chip .top { display: flex; justify-content: space-between; align-items: center; }
+  .kw .chip .nm { font-size: 12px; font-weight: 800; color: #5A655C; }
+  .kw .chip .dot { width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center; font-size: 10px; }
+  .kw .chip .amt { font-size: 19px; font-weight: 800; color: #1B2A22; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .kw .chip .mini { height: 4px; border-radius: 100px; background: #EDEAE0; margin-top: 8px; overflow: hidden; }
+  .kw .chip .mini i { display: block; height: 100%; border-radius: 100px; }
+  .kw .due { margin-top: auto; padding-bottom: 10px; }
+  .kw .due-card {
+    background: #FFFFFF; border-radius: 18px; padding: 4px 14px;
+    box-shadow: 0 4px 12px -6px rgba(36,49,42,0.12);
+  }
+  .kw .due-row { display: flex; align-items: center; gap: 11px; padding: 10px 0; border-bottom: 1px solid #F1EDE2; }
+  .kw .due-row:last-child { border-bottom: 0; }
+  .kw .due-row .date {
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.05em; color: #8A9188;
+    width: 34px; line-height: 1.25; text-transform: uppercase;
+  }
+  .kw .due-row .nm { flex: 1; font-size: 12.5px; font-weight: 700; color: #24312A; }
+  .kw .due-row .v { font-size: 13px; font-weight: 800; color: #1B2A22; font-variant-numeric: tabular-nums; }
+  .kw .nav-wrap { position: relative; margin-top: 8px; }
+  .kw .nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 6px 18px; border-top: 1px solid #E9E4D6;
+  }
+  .kw .nav span { font-size: 9.5px; font-weight: 800; color: #B0B5AC; letter-spacing: 0.02em; }
+  .kw .nav span.on { color: #14251E; }
+  .kw .fab {
+    width: 52px; height: 52px; border-radius: 50%; background: var(--amber);
+    display: grid; place-items: center; color: #14251E; font-size: 27px; font-weight: 400;
+    box-shadow: 0 10px 20px -6px rgba(214,168,93,0.65); margin-top: -26px;
+  }
+
+  /* ================= 3. INSTRUMENT ================= */
+  .in { background: #0A0B0A; color: #E6E7E1; font-family: 'Inter', sans-serif; }
+  .in .statusbar { color: #E6E7E1; opacity: 0.45; }
+  .in .screen { padding: 0 16px; }
+  .in .topline {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0 10px; border-bottom: 1px solid #1F221F;
+  }
+  .in .topline .wm { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.28em; color: #7C837A; }
+  .in .topline .dt { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.1em; color: #5E655C; }
+  .in .hero { display: flex; justify-content: space-between; padding: 20px 0 18px; border-bottom: 1px solid #1F221F; }
+  .in .lab {
+    font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; letter-spacing: 0.17em;
+    text-transform: uppercase; color: #5E655C;
+  }
+  .in .big {
+    font-family: 'IBM Plex Mono', monospace; font-size: 34px; font-weight: 500;
+    letter-spacing: -0.03em; color: #F2F3ED; margin-top: 8px; font-variant-numeric: tabular-nums;
+  }
+  .in .big .cur { font-size: 19px; color: #8A917F; }
+  .in .right { text-align: right; }
+  .in .right .v {
+    font-family: 'IBM Plex Mono', monospace; font-size: 18px; color: #C8CCC0;
+    margin-top: 8px; font-variant-numeric: tabular-nums;
+  }
+  .in .burn { padding: 13px 0 15px; border-bottom: 1px solid #1F221F; }
+  .in .burn .row { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 10px; }
+  .in .spark { display: flex; align-items: flex-end; gap: 3px; height: 26px; }
+  .in .spark i { display: block; width: 9px; background: #2C322A; border-radius: 1px; }
+  .in .spark i.hi { background: var(--amber); }
+  .in .burn .nums { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #7C837A; text-align: right; line-height: 1.5; }
+  .in .burn .nums b { color: #E6E7E1; font-weight: 500; }
+  .in .thead {
+    display: flex; padding: 14px 0 6px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 8px; letter-spacing: 0.15em; color: #4E554D;
+  }
+  .in .thead .c1 { flex: 1; } .in .thead .c2 { width: 62px; text-align: right; } .in .thead .c3 { width: 78px; text-align: right; }
+  .in .erow { display: flex; align-items: center; padding: 7px 0; border-top: 1px solid #151815; }
+  .in .erow .c1 { flex: 1; }
+  .in .erow .c1 .nm { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #C8CCC0; letter-spacing: 0.02em; }
+  .in .erow .c1 .tbar { height: 2px; background: #1B1E1B; margin-top: 5px; }
+  .in .erow .c1 .tbar i { display: block; height: 100%; }
+  .in .erow .c2 { width: 62px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #9DA497; font-variant-numeric: tabular-nums; }
+  .in .erow .c3 { width: 78px; text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: #F2F3ED; font-variant-numeric: tabular-nums; }
+  .in .erow.res .c1 .nm { color: #6E756B; }
+  .in .due { margin-top: auto; padding-bottom: 12px; }
+  .in .drow { display: flex; align-items: center; padding: 7px 0; border-top: 1px solid #1F221F; font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+  .in .drow .d { width: 52px; color: #5E655C; letter-spacing: 0.06em; }
+  .in .drow .n { flex: 1; color: #A8AFA2; letter-spacing: 0.02em; }
+  .in .drow .v { color: #E6E7E1; font-variant-numeric: tabular-nums; }
+  .in .nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 0 18px; border-top: 1px solid #2A2E29;
+    font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; letter-spacing: 0.13em; color: #4E554D;
+  }
+  .in .nav .on { color: #E6E7E1; }
+  .in .nav .on::before { content: '▪ '; color: var(--amber); }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <span class="tag">Kalupi · design directions</span>
+  <h1>Same data. Three visual languages.</h1>
+  <p>
+    Identical screens, identical numbers — ₱1,240 free, ₱4,720 across GCash, Maya and cash, ₱3,480 reserved
+    for bills and the emergency fund. Only the typography, colour and density change. These are design references,
+    not the app.
+  </p>
+</div>
+
+<div class="row">
+
+  <!-- ============ EDITORIAL LEDGER ============ -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="name">Editorial Ledger</div>
+      <div class="intent">The PRD's own palette, taken literally. Serif numerals, hairline rules instead of cards, letterspaced small caps. Reads like a broadsheet money page.</div>
+      <div class="swatches">
+        <div class="sw" style="background:#14251E"></div>
+        <div class="sw" style="background:#F5F3EC"></div>
+        <div class="sw" style="background:#C6D9C9"></div>
+        <div class="sw" style="background:#D6A85D"></div>
+        <div class="sw" style="background:#858B85"></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="phone-inner ed">
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="icons">
+            <span class="sig"><i></i><i></i><i></i><i></i></span>
+            <span class="batt"></span>
+          </span>
+        </div>
+        <div class="screen">
+          <div class="masthead">
+            <span class="wordmark">Kalupi</span>
+            <span class="edition">WED · 16 DEC</span>
+          </div>
+
+          <div class="hero">
+            <div class="kicker">Safe to spend</div>
+            <div class="big"><span class="cur">₱</span>1,240</div>
+            <div class="until">until Friday, the eighteenth</div>
+          </div>
+
+          <div class="accounts">
+            <div class="acct-row"><span class="n">GCash</span><span class="v">3,400.00</span></div>
+            <div class="acct-row"><span class="n">Maya</span><span class="v">820.00</span></div>
+            <div class="acct-row"><span class="n">Cash</span><span class="v">500.00</span></div>
+          </div>
+
+          <div class="sec-head"><span class="l">Envelopes</span><span class="r">1,240 free</span></div>
+          <div class="env"><span class="name">Food</span><span class="dots"></span><span class="amt">640</span></div>
+          <div class="env"><span class="name">Transport</span><span class="dots"></span><span class="amt">300</span></div>
+          <div class="env"><span class="name">Load</span><span class="dots"></span><span class="amt">180</span></div>
+          <div class="env"><span class="name">Leisure</span><span class="dots"></span><span class="amt">120</span></div>
+          <div class="env sub"><span class="name">Bills, reserved</span><span class="dots"></span><span class="amt">2,600</span></div>
+          <div class="env sub"><span class="name">Emergency fund</span><span class="dots"></span><span class="amt">880</span></div>
+
+          <div class="due">
+            <div class="sec-head" style="padding-top:0;padding-bottom:4px"><span class="l">Due soon</span></div>
+            <div class="due-item"><span class="n">GCash loan<em>18 Dec</em></span><span class="v">600</span></div>
+            <div class="due-item"><span class="n">Meralco<em>20 Dec</em></span><span class="v">1,850</span></div>
+          </div>
+
+          <div class="nav">
+            <span class="on">Home</span><span>Activity</span><span>Plan</span><span>Insights</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ KANTO WARM ============ -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="name">Kanto Warm</div>
+      <div class="intent">Softer and rounder. Amber as the action colour, a dark hero card, Taglish microcopy. Reads like a neighbourhood app rather than a bank.</div>
+      <div class="swatches">
+        <div class="sw" style="background:#FBF7EE"></div>
+        <div class="sw" style="background:#14251E"></div>
+        <div class="sw" style="background:#D6A85D"></div>
+        <div class="sw" style="background:#E9E4D6"></div>
+        <div class="sw" style="background:#A8823F"></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="phone-inner kw">
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="icons">
+            <span class="sig"><i></i><i></i><i></i><i></i></span>
+            <span class="batt"></span>
+          </span>
+        </div>
+        <div class="screen">
+          <div class="greet">
+            <div class="hi">Magandang umaga</div>
+            <div class="nm">Gerald</div>
+          </div>
+
+          <div class="hero">
+            <div class="lab">Kaya pa hanggang Biyernes</div>
+            <div class="amt"><span class="cur">₱</span>1,240</div>
+            <div class="sub">May 47% pa ng allowance mo</div>
+            <div class="bar"><i></i></div>
+            <div class="foot"><span>₱1,100 nagastos</span><span>₱2,340 total</span></div>
+          </div>
+
+          <div class="sec"><span class="l">Mga sobre</span><span class="r">Lahat</span></div>
+          <div class="chip-grid">
+            <div class="chip">
+              <div class="top"><span class="nm">Food</span><span class="dot" style="background:#EAF1E6;color:#3E6B4A">●</span></div>
+              <div class="amt">₱640</div>
+              <div class="mini"><i style="width:62%;background:#4C8460"></i></div>
+            </div>
+            <div class="chip">
+              <div class="top"><span class="nm">Transport</span><span class="dot" style="background:#F4EDDD;color:#9A7328">●</span></div>
+              <div class="amt">₱300</div>
+              <div class="mini"><i style="width:38%;background:#D6A85D"></i></div>
+            </div>
+            <div class="chip">
+              <div class="top"><span class="nm">Load</span><span class="dot" style="background:#EDEBE4;color:#7A8078">●</span></div>
+              <div class="amt">₱180</div>
+              <div class="mini"><i style="width:36%;background:#8E948A"></i></div>
+            </div>
+            <div class="chip">
+              <div class="top"><span class="nm">Leisure</span><span class="dot" style="background:#F6E9DD;color:#A2673A">●</span></div>
+              <div class="amt">₱120</div>
+              <div class="mini"><i style="width:30%;background:#C98B57"></i></div>
+            </div>
+          </div>
+
+          <div class="due">
+            <div class="sec" style="padding-bottom:8px"><span class="l">Malapit nang due</span></div>
+            <div class="due-card">
+              <div class="due-row">
+                <span class="date">Dec<br>18</span>
+                <span class="nm">GCash loan</span>
+                <span class="v">₱600</span>
+              </div>
+              <div class="due-row">
+                <span class="date">Dec<br>20</span>
+                <span class="nm">Meralco</span>
+                <span class="v">₱1,850</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="nav-wrap">
+            <div class="nav">
+              <span class="on">Home</span><span>Activity</span>
+              <div class="fab">+</div>
+              <span>Plan</span><span>Insights</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ INSTRUMENT ============ -->
+  <div class="col">
+    <div class="col-meta">
+      <div class="name">Instrument</div>
+      <div class="intent">Dense, dark, monospaced. Everything on one grid, no cards, tabular figures and a burn-rate sparkline. Reads like a tool for when you want the numbers, not the mood.</div>
+      <div class="swatches">
+        <div class="sw" style="background:#0A0B0A"></div>
+        <div class="sw" style="background:#F2F3ED"></div>
+        <div class="sw" style="background:#D6A85D"></div>
+        <div class="sw" style="background:#2C322A"></div>
+        <div class="sw" style="background:#5E655C"></div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="phone-inner in">
+        <div class="statusbar">
+          <span>9:41</span>
+          <span class="icons">
+            <span class="sig"><i></i><i></i><i></i><i></i></span>
+            <span class="batt"></span>
+          </span>
+        </div>
+        <div class="screen">
+          <div class="topline">
+            <span class="wm">KALUPI</span>
+            <span class="dt">WED 16.12 · 09:41</span>
+          </div>
+
+          <div class="hero">
+            <div>
+              <div class="lab">Safe to spend</div>
+              <div class="big"><span class="cur">₱</span>1,240</div>
+              <div class="lab" style="margin-top:7px">Until fri 18.12</div>
+            </div>
+            <div class="right">
+              <div class="lab">Envelopes</div>
+              <div class="v">4</div>
+              <div class="lab" style="margin-top:9px">Reserved</div>
+              <div class="v">3,480</div>
+            </div>
+          </div>
+
+          <div class="burn">
+            <div class="lab">7-day burn</div>
+            <div class="row">
+              <div class="spark">
+                <i style="height:8px"></i><i style="height:14px"></i><i style="height:11px" class="hi"></i>
+                <i style="height:19px"></i><i style="height:26px" class="hi"></i><i style="height:12px"></i>
+                <i style="height:7px"></i>
+              </div>
+              <div class="nums"><b>₱2,180</b> spent<br>₱312 / day avg</div>
+            </div>
+          </div>
+
+          <div class="thead"><span class="c1">ENVELOPE</span><span class="c2">LEFT</span><span class="c3">OF</span></div>
+
+          <div class="erow">
+            <div class="c1"><div class="nm">food</div><div class="tbar"><i style="width:53%;background:#4C8460"></i></div></div>
+            <div class="c2">640</div><div class="c3">1,200</div>
+          </div>
+          <div class="erow">
+            <div class="c1"><div class="nm">transport</div><div class="tbar"><i style="width:38%;background:#5F7A5B"></i></div></div>
+            <div class="c2">300</div><div class="c3">800</div>
+          </div>
+          <div class="erow">
+            <div class="c1"><div class="nm">load</div><div class="tbar"><i style="width:36%;background:#6E756B"></i></div></div>
+            <div class="c2">180</div><div class="c3">500</div>
+          </div>
+          <div class="erow">
+            <div class="c1"><div class="nm">leisure</div><div class="tbar"><i style="width:30%;background:#6E756B"></i></div></div>
+            <div class="c2">120</div><div class="c3">400</div>
+          </div>
+          <div class="erow res">
+            <div class="c1"><div class="nm">bills</div><div class="tbar"><i style="width:100%;background:#8A6A34"></i></div></div>
+            <div class="c2">2,600</div><div class="c3">2,600</div>
+          </div>
+          <div class="erow res">
+            <div class="c1"><div class="nm">emergency</div><div class="tbar"><i style="width:100%;background:#3C4A3C"></i></div></div>
+            <div class="c2">880</div><div class="c3">880</div>
+          </div>
+
+          <div class="due">
+            <div class="lab" style="padding:16px 0 4px">Due</div>
+            <div class="drow"><span class="d">18 DEC</span><span class="n">gcash loan</span><span class="v">600</span></div>
+            <div class="drow"><span class="d">20 DEC</span><span class="n">meralco</span><span class="v">1,850</span></div>
+          </div>
+
+          <div class="nav">
+            <span class="on">HOME</span><span>ACTIVITY</span><span>PLAN</span><span>INSIGHTS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
