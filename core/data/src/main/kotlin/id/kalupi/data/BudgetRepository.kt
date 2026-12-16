@@ -22,13 +22,16 @@ import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
 import id.kalupi.model.Allocation
 import id.kalupi.model.Category
 import id.kalupi.model.Money
+import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.PaySchedule
 import id.kalupi.model.SignRules
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 enum class HomeState {
     NORMAL, DEFICIT, OVER_ASSIGNED
@@ -42,6 +45,8 @@ data class HomeSnapshot(
     val state: HomeState,
 )
 
+data class EnvelopeRow(val category: Category, val available: Money)
+
 class BudgetRepository(
     private val accountDao: AccountDao,
     private val transactionDao: TransactionDao,
@@ -53,6 +58,36 @@ class BudgetRepository(
 
     suspend fun addCategory(category: Category) {
         categoryDao.insert(category.toEntity())
+    }
+
+    fun observeCategories(): Flow<List<Category>> =
+        categoryDao.observeAll().map { rows -> rows.map { it.toCategory() } }
+
+    fun observeSchedules(): Flow<List<PaySchedule>> =
+        payScheduleDao.observeAll().map { rows -> rows.map { it.toPaySchedule() } }
+
+    // One row per category with the cumulative available amount. Every Plan screen reads this.
+    fun observeEnvelopes(): Flow<List<EnvelopeRow>> = combine(
+        categoryDao.observeAll(),
+        allocationDao.observeAll(),
+        transactionDao.observeAll(),
+    ) { categoryRows, allocationRows, transactionRows ->
+        val allocations = allocationRows.map { it.toAllocation() }
+        val transactions = transactionRows.map { it.toTransaction() }
+        categoryRows.map { row ->
+            val category = row.toCategory()
+            EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions))
+        }.filterNot { it.category.archived }
+    }
+
+    // Archiving with money is blocked (spec §7.5): the balance must move first.
+    suspend fun archiveCategory(id: String) {
+        val category = observeCategories().first().singleOrNull { it.id == id } ?: error("unknown category $id")
+        val allocations = allocationDao.observeAll().first().map { it.toAllocation() }
+        val transactions = transactionDao.observeAll().first().map { it.toTransaction() }
+        val available = EnvelopeEngine.available(category, allocations, transactions)
+        require(available.isZero()) { "a category holding ${MoneyFormatter.format(available)} cannot be archived" }
+        categoryDao.archive(id)
     }
 
     // @Upsert replaces a row rather than adding to it, so merge here: a second assign to the

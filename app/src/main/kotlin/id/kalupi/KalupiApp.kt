@@ -38,6 +38,9 @@ import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.Destination
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
+import id.kalupi.settings.AccountsViewModel
+import id.kalupi.settings.CategoriesViewModel
+import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
 import id.kalupi.transactions.ActivityRoute
 import id.kalupi.transactions.AddTransactionSheet
@@ -99,7 +102,15 @@ fun KalupiApp(container: AppContainer) {
                 composable(Destination.ACTIVITY.route) { ActivityRoute() }
                 composable(Destination.PLAN.route) { PlanRoute() }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
-                composable(SETTINGS_ROUTE) { SettingsRoute() }
+                composable(SETTINGS_ROUTE) {
+                    val accountRepository = container.accountRepository
+                    val budgetRepository = container.budgetRepository
+                    SettingsRoute(
+                        accounts = remember { AccountsViewModel(accountRepository) },
+                        categories = remember { CategoriesViewModel(budgetRepository) },
+                        schedule = remember { ScheduleViewModel(budgetRepository) },
+                    )
+                }
             }
         }
 

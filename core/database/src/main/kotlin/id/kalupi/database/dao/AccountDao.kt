@@ -54,4 +54,7 @@ interface AccountDao {
 
     @Query("SELECT * FROM account ORDER BY id")
     suspend fun all(): List<AccountEntity>
+
+    @Query("UPDATE account SET archived = 1 WHERE id = :id")
+    suspend fun archive(id: String)
 }
