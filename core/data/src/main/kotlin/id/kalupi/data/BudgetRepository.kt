@@ -22,7 +22,9 @@ import id.kalupi.model.Category
 import id.kalupi.model.Money
 import id.kalupi.model.PaySchedule
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 
 enum class HomeState {
@@ -67,7 +69,7 @@ class BudgetRepository(
         payScheduleDao.observeAll(),
     ) { balances, transactions, categories, allocations, schedules ->
         snapshot(balances, transactions, categories, allocations, schedules)
-    }
+    }.flowOn(Dispatchers.Default) // mapping and engine math leave the collector's thread (Main in UI)
 
     private fun snapshot(
         balances: List<AccountBalance>,
@@ -82,9 +84,11 @@ class BudgetRepository(
         val netCashable = Money.ofCentavos(balances.sumOf { it.centavos })
         // Derived, never accumulated. Allocations are read in full: EnvelopeEngine.available
         // sums every period's rows, and assign() cannot create a future-period row.
+        // shortcut: no period filter, enforce it in addAllocation if a future-period write appears.
         val readyToAssign = netCashable - EnvelopeEngine.totalAvailable(categories, allocations, transactions)
         val safeToSpend = EnvelopeEngine.safeToSpend(categories, allocations, transactions)
         // Phase 1 stores one active schedule row; if several exist the latest effectiveFrom wins.
+        // shortcut: nextPayday is as of the last DB write, refresh at midnight when the UI exists.
         val schedule = scheduleEntities.map { it.toPaySchedule() }.maxByOrNull { it.effectiveFrom }
         val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(today()) }
         // Spec §7.10 order: deficit (netCashable < 0) is reported before over-assignment.
