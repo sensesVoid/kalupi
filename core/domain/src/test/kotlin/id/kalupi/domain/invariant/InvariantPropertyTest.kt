@@ -76,6 +76,11 @@ class InvariantPropertyTest {
     private val periodLengthDays: Long = 14
     private val periodCount: Int = 6
     private val createdAt: Instant = Instant.parse("2026-01-01T00:00:00Z")
+    private val reach = mutableMapOf<String, Int>()
+
+    private fun hit(name: String) {
+        reach[name] = (reach[name] ?: 0) + 1
+    }
 
     @Test fun `invariant holds across ten thousand random event sequences`() {
         val master = Random(20261216)
@@ -83,6 +88,10 @@ class InvariantPropertyTest {
             val seed = master.nextLong()
             runSequence(seed, sequenceIndex)
         }
+        // Reach assertions: skips and caps could silently make the generator shallow, and a
+        // gate that never reaches sweeps or credit debt would pass while proving nothing.
+        val unreached = REQUIRED_REACH.filter { (reach[it] ?: 0) == 0 }
+        assertEquals(emptyList<String>(), unreached, "generator never produced: $unreached (reached=$reach)")
     }
 
     @Test fun `a transaction dated inside a closed period updates later availability`() {
@@ -165,6 +174,8 @@ class InvariantPropertyTest {
         }
         val totalAvailable = engineAvailables.fold(Money.ZERO) { acc, amount -> acc + amount }
         val derivedReady = netCashable - totalAvailable
+        if (world.accounts.any { Ledger.balance(it, world.transactions) < Money.ZERO }) hit("credit-owed")
+        if (derivedReady < Money.ZERO) hit("over-assigned")
         assertEquals(
             world.readyAccumulated,
             derivedReady,
@@ -198,6 +209,7 @@ class InvariantPropertyTest {
         if (skipped || (isEnvelopeKind(kind) && categoryId == null)) return null
         val amount = randomAmount(random)
         val date = randomDate(random, world.periods, world.openIndex)
+        if (date.isBefore(world.periods[world.openIndex].start)) hit("backdated")
         val tx = aTransaction(
             id = "tx-$seed-$step", accountId = account.id, kind = kind, amount = amount,
             date = date, categoryId = categoryId,
@@ -228,6 +240,7 @@ class InvariantPropertyTest {
         )
         world.transactions += out
         world.transactions += into
+        hit("transfer")
         world.netAccumulated += expectedAccountDelta(out.kind, amount) + expectedAccountDelta(into.kind, amount)
         world.readyAccumulated += expectedAffectsReadyToAssign(out) + expectedAffectsReadyToAssign(into)
         return "transfer amount=$amount from=${source.id} to=${destination.id} " + "date=$date group=$groupId"
@@ -239,6 +252,7 @@ class InvariantPropertyTest {
         val periodId = world.periodIds[world.openIndex]
         world.allocations = engine.assign(world.allocations, category.id, amount, periodId, openPeriod = periodId)
         world.readyAccumulated -= amount
+        hit("assign")
         return "assign category=${category.id} amount=$amount period=$periodId"
     }
 
@@ -253,6 +267,7 @@ class InvariantPropertyTest {
             if (balance > Money.ZERO && predictedSweepsAtClose(category)) category.id to balance else null
         }
         for ((_, balance) in predicted) world.readyAccumulated += balance
+        if (predicted.isNotEmpty()) hit("sweep")
         world.allocations = engine.closePeriod(
             world.categories, world.allocations, world.transactions, openPeriod = nextPeriod.id,
         )
@@ -368,4 +383,8 @@ class InvariantPropertyTest {
         note = null,
         createdAt = createdAt,
     )
+
+    private companion object {
+        val REQUIRED_REACH = listOf("transfer", "assign", "sweep", "backdated", "credit-owed", "over-assigned")
+    }
 }
