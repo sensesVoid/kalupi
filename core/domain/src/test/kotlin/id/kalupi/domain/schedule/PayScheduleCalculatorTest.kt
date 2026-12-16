@@ -18,10 +18,12 @@ class PayScheduleCalculatorTest {
         assertEquals(LocalDate.of(2026, 12, 29), p.end)
     }
 
-    @Test fun `anchor 30 clamps to the last day of February then shifts to a banking day`() {
+    @Test fun `semi monthly february shifts the fifteenth back and clamps the thirtieth`() {
         val calc = DefaultPayScheduleCalculator(semiMonthly(15, 30))
         val p = calc.periodContaining(LocalDate.of(2026, 2, 20))
         assertEquals(LocalDate.of(2026, 2, 13), p.start)
+        // 2026-02-30 does not exist: it clamps to the 28th, which is a Saturday, so the 27th.
+        assertEquals(LocalDate.of(2026, 2, 26), p.end)
     }
 
     @Test fun `anchor 30 in february 2026 clamps to february 28 and shifts to february 27`() {
