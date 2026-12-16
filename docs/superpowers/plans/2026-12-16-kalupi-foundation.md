@@ -290,7 +290,7 @@ git commit -m "feat: domain entities with constructor validation"
 
 **Interfaces:**
 - Consumes: `Money`, `AccountType`, `TransactionKind`, `SignRules`, `Transaction`.
-- Produces: `Ledger.balance(opening: Money, transactions: List<Transaction>, accountType: AccountType): Money`; `Ledger.envelopeDelta(tx: Transaction): Money?` returning `null` for kinds that do not touch an envelope; `Ledger.affectsReadyToAssign(tx: Transaction): Money`.
+- Produces: `Ledger.balance(account: Account, transactions: List<Transaction>): Money` — filters to the account's own rows, so a mixed list cannot leak another account's deltas; `Ledger.envelopeDelta(tx: Transaction): Money?` returning `null` for kinds that do not touch an envelope; `Ledger.affectsReadyToAssign(tx: Transaction): Money`.
 
 - [ ] **Step 1: Write the failing tests**
 
