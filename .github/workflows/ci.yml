@@ -15,6 +15,9 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Caches ~/.gradle between runs: fewer downloads means fewer 429s from Maven Central.
+      - uses: gradle/actions/setup-gradle@v4
+
       - name: Build, test, detekt
         run: |
           chmod +x ./gradlew
