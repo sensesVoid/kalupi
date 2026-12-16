@@ -10,8 +10,12 @@ object SignRules {
     }
 
     // Polarity comes from kind alone: an expense drives a credit-line balance negative.
-    @Suppress("UnusedParameter")
-    fun delta(accountType: AccountType, kind: TransactionKind, amount: Money): Money = amount * direction(kind)
+    // The type is used only to fail closed, so a posting path that forgets validate cannot
+    // write a number for a combination the model does not allow.
+    fun delta(accountType: AccountType, kind: TransactionKind, amount: Money): Money {
+        require(validate(accountType, kind).isSuccess) { "$kind is not valid on ${accountType.name}" }
+        return amount * direction(kind)
+    }
 
     fun validate(accountType: AccountType, kind: TransactionKind): Result<Unit> {
         if (accountType.isCreditLine && kind in CREDIT_LINE_REJECTED) {
