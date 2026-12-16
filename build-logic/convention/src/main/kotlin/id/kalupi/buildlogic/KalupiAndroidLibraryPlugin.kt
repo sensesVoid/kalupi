@@ -63,6 +63,25 @@ class KalupiAndroidLibraryPlugin : Plugin<Project> {
 
         project.tasks.withType(Test::class.java).configureEach {
             useJUnitPlatform()
+            jvmArgs(
+                "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "--add-opens=java.base/java.util=ALL-UNNAMED",
+                "--add-opens=java.base/java.io=ALL-UNNAMED",
+                "--add-opens=java.base/java.net=ALL-UNNAMED",
+                "--add-opens=java.base/java.security=ALL-UNNAMED",
+                "--add-opens=java.base/jdk.internal.access=ALL-UNNAMED",
+                "--add-opens=java.desktop/java.awt.font=ALL-UNNAMED",
+                "--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+            )
         }
+
+        project.dependencies.add(
+            "testImplementation",
+            notation("robolectric", "robolectric"),
+        )
+        project.dependencies.add(
+            "testImplementation",
+            notation("junit-vintage-engine", "junit"),
+        )
     }
 }
