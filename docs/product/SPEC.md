@@ -97,7 +97,7 @@ The right-hand side is "money you actually control." The left-hand side is "ever
 
 Two scope rules make the equation well-formed:
 
-- **Σ available is summed over the currently open period only**, never across periods. `Allocation` rows for closed periods are history, not terms of the equation.
+- **Σ available is evaluated for the currently open period**, never as a sum across periods (`available(p1) + available(p2)` is meaningless). `available(open)` is itself a cumulative quantity: it aggregates every allocation and every envelope effect from the first period to now. Rows in closed periods remain terms of that aggregate — that is what makes a backdated transaction flow forward instead of being frozen out.
 - **Exactly one period is assignable at a time.** Budgeting for next month is out of scope in Phase 1. `EnvelopeEngine.assign()` rejects any period other than the open one, with a test.
 
 `readyToAssign` is always derived, never stored. Asserted in debug builds after every mutation, and covered by property tests that apply random transaction sequences and assert the equality holds.
