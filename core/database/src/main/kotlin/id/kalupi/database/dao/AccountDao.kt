@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import id.kalupi.database.entity.AccountEntity
+import kotlinx.coroutines.flow.Flow
 
 data class AccountBalance(
     val accountId: String,
@@ -44,4 +45,10 @@ interface AccountDao {
 
     @Query(AccountQueries.BALANCES)
     suspend fun balances(): List<AccountBalance>
+
+    @Query(AccountQueries.BALANCES)
+    fun observeBalances(): Flow<List<AccountBalance>>
+
+    @Query("SELECT * FROM account ORDER BY id")
+    suspend fun all(): List<AccountEntity>
 }

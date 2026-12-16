@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import id.kalupi.database.entity.TransactionEntity
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TransactionDao {
@@ -22,4 +23,7 @@ interface TransactionDao {
         """,
     )
     suspend fun transactionsFor(categoryId: String, from: String, to: String): List<TransactionEntity>
+
+    @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
+    fun observeAll(): Flow<List<TransactionEntity>>
 }

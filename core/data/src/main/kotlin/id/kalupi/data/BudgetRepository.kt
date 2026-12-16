@@ -1,0 +1,104 @@
+package id.kalupi.data
+
+import id.kalupi.data.mapper.toAllocation
+import id.kalupi.data.mapper.toCategory
+import id.kalupi.data.mapper.toEntity
+import id.kalupi.data.mapper.toPaySchedule
+import id.kalupi.data.mapper.toTransaction
+import id.kalupi.database.dao.AccountBalance
+import id.kalupi.database.dao.AccountDao
+import id.kalupi.database.dao.AllocationDao
+import id.kalupi.database.dao.CategoryDao
+import id.kalupi.database.dao.PayScheduleDao
+import id.kalupi.database.dao.TransactionDao
+import id.kalupi.database.entity.AllocationEntity
+import id.kalupi.database.entity.CategoryEntity
+import id.kalupi.database.entity.PayScheduleEntity
+import id.kalupi.database.entity.TransactionEntity
+import id.kalupi.domain.envelope.EnvelopeEngine
+import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
+import id.kalupi.model.Allocation
+import id.kalupi.model.Category
+import id.kalupi.model.Money
+import id.kalupi.model.PaySchedule
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+enum class HomeState {
+    NORMAL, DEFICIT, OVER_ASSIGNED
+}
+
+data class HomeSnapshot(
+    val netCashable: Money,
+    val readyToAssign: Money,
+    val safeToSpend: Money,
+    val nextPayday: LocalDate?,
+    val state: HomeState,
+)
+
+class BudgetRepository(
+    private val accountDao: AccountDao,
+    private val transactionDao: TransactionDao,
+    private val categoryDao: CategoryDao,
+    private val allocationDao: AllocationDao,
+    private val payScheduleDao: PayScheduleDao,
+    private val today: () -> LocalDate = { LocalDate.now() },
+) {
+
+    suspend fun addCategory(category: Category) {
+        categoryDao.insert(category.toEntity())
+    }
+
+    // shortcut: insert-only allocations, no merge into an existing row; upgrade with the Plan UI assign flow.
+    suspend fun addAllocation(allocation: Allocation) {
+        allocationDao.insert(allocation.toEntity())
+    }
+
+    suspend fun addPaySchedule(schedule: PaySchedule) {
+        payScheduleDao.insert(schedule.toEntity())
+    }
+
+    fun observeHome(): Flow<HomeSnapshot> = combine(
+        accountDao.observeBalances(),
+        transactionDao.observeAll(),
+        categoryDao.observeAll(),
+        allocationDao.observeAll(),
+        payScheduleDao.observeAll(),
+    ) { balances, transactions, categories, allocations, schedules ->
+        snapshot(balances, transactions, categories, allocations, schedules)
+    }
+
+    private fun snapshot(
+        balances: List<AccountBalance>,
+        transactionEntities: List<TransactionEntity>,
+        categoryEntities: List<CategoryEntity>,
+        allocationEntities: List<AllocationEntity>,
+        scheduleEntities: List<PayScheduleEntity>,
+    ): HomeSnapshot {
+        val transactions = transactionEntities.map { it.toTransaction() }
+        val categories = categoryEntities.map { it.toCategory() }
+        val allocations = allocationEntities.map { it.toAllocation() }
+        val netCashable = Money.ofCentavos(balances.sumOf { it.centavos })
+        // Derived, never accumulated. Allocations are read in full: EnvelopeEngine.available
+        // sums every period's rows, and assign() cannot create a future-period row.
+        val readyToAssign = netCashable - EnvelopeEngine.totalAvailable(categories, allocations, transactions)
+        val safeToSpend = EnvelopeEngine.safeToSpend(categories, allocations, transactions)
+        // Phase 1 stores one active schedule row; if several exist the latest effectiveFrom wins.
+        val schedule = scheduleEntities.map { it.toPaySchedule() }.maxByOrNull { it.effectiveFrom }
+        val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(today()) }
+        // Spec §7.10 order: deficit (netCashable < 0) is reported before over-assignment.
+        val state = when {
+            netCashable.isNegative() -> HomeState.DEFICIT
+            readyToAssign.isNegative() -> HomeState.OVER_ASSIGNED
+            else -> HomeState.NORMAL
+        }
+        return HomeSnapshot(
+            netCashable = netCashable,
+            readyToAssign = readyToAssign,
+            safeToSpend = safeToSpend,
+            nextPayday = nextPayday,
+            state = state,
+        )
+    }
+}

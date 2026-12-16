@@ -27,6 +27,7 @@ the newest *locally satisfiable* stack is pinned instead of upgrading.
 | Hilt | — (none) | Deferred to Plan 2 (ruling R2): no plugin, dependency, or KSP in Plan 1. |
 | Robolectric | 4.14.1 (Task 9) | Runs DAO tests on the JVM with an in-memory Room database (ruling R3). Per Robolectric's compatibility table, 4.14.x covers API 21–35 and was built against Gradle 8.10.2 / AGP 8.7.1 — the nearest line below the pinned Gradle 8.11.1 / AGP 8.9.1 — and SDK 35 needs JDK 17, which is pinned. Verified green in `:core:database:test`. Test JVM gets the `--add-opens` flags Robolectric requires on JDK 17. |
 | JUnit Vintage Engine | 5.10.2 (Task 9) | Robolectric's runner is JUnit 4 (`RobolectricTestRunner`); vintage runs it on the JUnit Platform the convention plugins already configure. Test assertions remain Jupiter per controller rule 10. |
+| Robolectric + Room (test, `:core:data`) | 4.14.1 / 2.6.1 (Task 10; versions unchanged from Task 9) | Applied as `testImplementation` in `:core:data` so `RepositoryTest` runs the real Room database on the JVM (ruling R3) with the real mappers, rather than mocking the DAOs. No new dependency version; `kotlinx-coroutines-test` was not added — the tests use `runBlocking` (Room dispatches to its own executor, as in `DaoTest`). |
 
 SDK location is taken from `ANDROID_HOME` (`C:\Users\geral\Android\Sdk`);
 `local.properties` stays git-ignored and machine-local.
