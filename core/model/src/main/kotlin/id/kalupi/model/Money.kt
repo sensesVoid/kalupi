@@ -46,6 +46,7 @@ value class Money(val centavos: Long) : Comparable<Money> {
             require(parts.size <= 2) { "Invalid money amount" }
             val fraction = parts.getOrNull(1).orEmpty()
             require(fraction.length <= 2) { "Invalid money amount" }
+            require(!parts[0].startsWith("+-") && !parts[0].startsWith("-+")) { "Invalid money amount" }
             val negative = parts[0].startsWith('-')
             val whole = parts[0].removePrefix("+").removePrefix("-")
             require(whole.all { it.isDigit() } && fraction.all { it.isDigit() }) { "Invalid money amount" }

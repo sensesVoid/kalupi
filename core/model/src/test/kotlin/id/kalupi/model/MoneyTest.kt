@@ -23,6 +23,20 @@ class MoneyTest {
         assertEquals(Money.ofCentavos(333), Money.ofCentavos(1000).div(3))
         assertEquals(Money.ofCentavos(334), Money.ofCentavos(1001).div(3))
     }
+    @Test fun `division rounds a tie away from zero`() {
+        assertEquals(Money.ofCentavos(3), Money.ofCentavos(5).div(2))
+        assertEquals(Money.ofCentavos(-3), Money.ofCentavos(-5).div(2))
+        assertEquals(Money.ofCentavos(1), Money.ofCentavos(5).div(4))
+        assertEquals(Money.ofCentavos(-1), Money.ofCentavos(-5).div(4))
+    }
+    @Test fun `division below a tie rounds toward zero`() {
+        assertEquals(Money.ofCentavos(2), Money.ofCentavos(5).div(3))
+        assertEquals(Money.ofCentavos(-2), Money.ofCentavos(-5).div(3))
+    }
+    @Test fun `parse rejects two signs`() {
+        assertThrows(IllegalArgumentException::class.java) { Money.parse("+-5") }
+        assertThrows(IllegalArgumentException::class.java) { Money.parse("-+5") }
+    }
     @Test fun `formatting uses peso symbol and two decimals`() {
         assertEquals("₱1,240.00", MoneyFormatter.format(Money.ofCentavos(124000)))
         assertEquals("₱0.05", MoneyFormatter.format(Money.ofCentavos(5)))
