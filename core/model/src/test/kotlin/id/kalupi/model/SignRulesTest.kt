@@ -25,6 +25,10 @@ class SignRulesTest {
     @Test fun `income on a credit line is rejected`() {
         assertTrue(SignRules.validate(AccountType.CREDIT_LINE, TransactionKind.INCOME).isFailure)
     }
+    @Test fun `loan proceeds on a credit line is rejected`() {
+        assertTrue(SignRules.validate(AccountType.CREDIT_LINE, TransactionKind.LOAN_PROCEEDS).isFailure)
+        assertTrue(SignRules.validate(AccountType.BANK, TransactionKind.LOAN_PROCEEDS).isSuccess)
+    }
     @Test fun `debt payment on a credit line is rejected in favour of a transfer`() {
         assertTrue(SignRules.validate(AccountType.CREDIT_LINE, TransactionKind.DEBT_PAYMENT).isFailure)
     }
@@ -33,7 +37,7 @@ class SignRulesTest {
     }
     @Test fun `every kind has exactly one direction`() {
         TransactionKind.entries.forEach {
-            assertTrue(SignRules.direction(it) in listOf(-1, 1) || it.name.startsWith("ADJUSTMENT"))
+            assertTrue(SignRules.direction(it) in listOf(-1, 1))
         }
     }
 }
