@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,15 +26,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import id.kalupi.design.KalupiTokens
 
 @Composable
 fun PlaceholderScreen() {
+    val colorScheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(KalupiTokens.Canvas)
+            .background(colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .consumeWindowInsets(WindowInsets.safeDrawing)
             .verticalScroll(rememberScrollState())
             .padding(KalupiTokens.Space24),
         verticalArrangement = Arrangement.spacedBy(KalupiTokens.Space24),
@@ -40,20 +45,20 @@ fun PlaceholderScreen() {
             Text(
                 text = "Kalupi",
                 style = MaterialTheme.typography.headlineLarge,
-                color = KalupiTokens.Forest,
+                color = colorScheme.onBackground,
             )
             Text(
                 text = "Kanto Warm",
                 style = MaterialTheme.typography.labelMedium,
-                color = KalupiTokens.AmberDeep,
+                color = colorScheme.onSurfaceVariant,
             )
         }
 
         Card(
-            shape = RoundedCornerShape(KalupiTokens.HeroRadius),
+            shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(
-                containerColor = KalupiTokens.Forest,
-                contentColor = KalupiTokens.Canvas,
+                containerColor = colorScheme.inverseSurface,
+                contentColor = colorScheme.inverseOnSurface,
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = KalupiTokens.Elevation),
         ) {
@@ -61,31 +66,31 @@ fun PlaceholderScreen() {
                 Text(
                     text = "Safe to spend".uppercase(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = KalupiTokens.Amber,
+                    color = colorScheme.inversePrimary,
                 )
                 Spacer(modifier = Modifier.height(KalupiTokens.Space12))
                 Text(
                     text = "₱12,480",
                     style = MaterialTheme.typography.displayLarge,
-                    color = KalupiTokens.Canvas,
+                    color = colorScheme.inverseOnSurface,
                 )
                 Spacer(modifier = Modifier.height(KalupiTokens.Space8))
                 Text(
                     text = "until payday · Dec 31",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = KalupiTokens.Sage,
+                    color = colorScheme.inverseOnSurface,
                 )
                 Spacer(modifier = Modifier.height(KalupiTokens.Space16))
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(KalupiTokens.PillRadius))
-                        .background(KalupiTokens.Sage)
+                        .clip(MaterialTheme.shapes.extraLarge)
+                        .background(colorScheme.inversePrimary)
                         .padding(horizontal = KalupiTokens.Space12, vertical = KalupiTokens.Space8),
                 ) {
                     Text(
                         text = "Ready to assign ₱840",
                         style = MaterialTheme.typography.labelMedium,
-                        color = KalupiTokens.Forest,
+                        color = colorScheme.inverseSurface,
                     )
                 }
             }
@@ -94,9 +99,10 @@ fun PlaceholderScreen() {
         Text(
             text = "Kanto Warm palette",
             style = MaterialTheme.typography.titleLarge,
-            color = KalupiTokens.Ink,
+            color = colorScheme.onSurface,
         )
 
+        // Palette demonstration only: raw KalupiTokens are used here to show every token.
         val palette: List<Pair<String, Color>> = listOf(
             "Canvas" to KalupiTokens.Canvas,
             "Surface" to KalupiTokens.Surface,
@@ -124,19 +130,19 @@ fun PlaceholderScreen() {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(KalupiTokens.CardRadius))
+                                .height(KalupiTokens.Space32 + KalupiTokens.Space24)
+                                .clip(MaterialTheme.shapes.medium)
                                 .background(color)
                                 .border(
-                                    width = 1.dp,
-                                    color = KalupiTokens.Line,
-                                    shape = RoundedCornerShape(KalupiTokens.CardRadius),
+                                    width = KalupiTokens.Space1,
+                                    color = colorScheme.outline,
+                                    shape = MaterialTheme.shapes.medium,
                                 ),
                         )
                         Text(
                             text = name,
                             style = MaterialTheme.typography.labelSmall,
-                            color = KalupiTokens.InkSecondary,
+                            color = colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )

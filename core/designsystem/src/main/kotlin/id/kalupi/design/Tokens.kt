@@ -27,9 +27,10 @@ object KalupiTokens {
     val CardRadius = 18.dp
     val PillRadius = 100.dp
 
-    // The single elevation: 0 4px 12px -6px rgba(36,49,42,0.14) (spec §12).
+    // shortcut: elevation is the 4dp offset only; shadow colour/blur (0 4px 12px -6px rgba(36,49,42,0.14), spec §12) not encoded, add when a custom shadow is drawn.
     val Elevation = 4.dp
 
+    val Space1 = 1.dp
     val Space4 = 4.dp
     val Space8 = 8.dp
     val Space12 = 12.dp
