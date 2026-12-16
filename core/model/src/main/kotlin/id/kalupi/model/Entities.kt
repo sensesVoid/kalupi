@@ -77,8 +77,13 @@ data class BudgetPeriod(
     val end: LocalDate,
     val index: Int,
     val closedAt: Instant? = null,
-    val id: String = start.toString(),
-)
+) {
+    val id: String get() = start.toString()
+
+    init {
+        require(!end.isBefore(start)) { "period must not end before it starts" }
+    }
+}
 
 data class Allocation(
     val categoryId: String,
