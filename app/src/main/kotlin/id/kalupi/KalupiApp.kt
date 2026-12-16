@@ -1,0 +1,125 @@
+package id.kalupi
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import id.kalupi.budgets.PlanRoute
+import id.kalupi.dashboard.DashboardRoute
+import id.kalupi.design.KalupiTheme
+import id.kalupi.navigation.Destination
+import id.kalupi.navigation.SETTINGS_ROUTE
+import id.kalupi.navigation.selectedDestination
+import id.kalupi.settings.SettingsRoute
+import id.kalupi.transactions.ActivityRoute
+import id.kalupi.transactions.AddTransactionSheet
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val container = AppContainer(applicationContext)
+        setContent { KalupiApp(container) }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun KalupiApp(container: AppContainer) {
+    KalupiTheme {
+        val navController = rememberNavController()
+        var showAddSheet by remember { mutableStateOf(false) }
+        val route by navController.currentBackStackEntryAsState()
+            .let { backStack -> androidx.compose.runtime.derivedStateOf { backStack.value?.destination?.route } }
+        val isTab = Destination.entries.any { it.route == route }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (isTab) {
+                    NavigationBar {
+                        Destination.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = selectedDestination(route) == destination,
+                                onClick = {
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(destination.icon(), contentDescription = destination.label) },
+                                label = { Text(destination.label) },
+                            )
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                FloatingActionButton(onClick = { showAddSheet = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add transaction")
+                }
+            },
+            floatingActionButtonPosition = FabPosition.Center,
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = Destination.HOME.route,
+                modifier = Modifier.padding(padding),
+            ) {
+                composable(Destination.HOME.route) { DashboardRoute() }
+                composable(Destination.ACTIVITY.route) { ActivityRoute() }
+                composable(Destination.PLAN.route) { PlanRoute() }
+                composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
+                composable(SETTINGS_ROUTE) { SettingsRoute() }
+            }
+        }
+
+        if (showAddSheet) {
+            ModalBottomSheet(onDismissRequest = { showAddSheet = false }) {
+                AddTransactionSheet(onDismiss = { showAddSheet = false })
+            }
+        }
+    }
+}
+
+// shortcut: placeholder tab, replace with :feature:insights in Plan 4.
+@Composable
+private fun InsightsPlaceholder() {
+    Text("Insights arrive in Plan 4", Modifier.padding(24.dp))
+}
+
+private fun Destination.icon(): ImageVector = when (this) {
+    Destination.HOME -> Icons.Filled.Home
+    Destination.ACTIVITY -> Icons.Filled.List
+    Destination.PLAN -> Icons.Filled.ShoppingCart
+    Destination.INSIGHTS -> Icons.Filled.Info
+}

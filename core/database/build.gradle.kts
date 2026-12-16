@@ -12,7 +12,9 @@ ksp {
 }
 
 dependencies {
-    implementation(libs.androidx.room.ktx)
+    // api, not implementation: KalupiDatabase extends RoomDatabase, so Room is part of
+    // this module's public surface and every consumer needs it on its compile classpath.
+    api(libs.androidx.room.ktx)
     implementation(projects.core.model)
     ksp(libs.androidx.room.compiler)
 }

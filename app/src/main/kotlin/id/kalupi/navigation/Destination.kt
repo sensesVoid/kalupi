@@ -9,3 +9,5 @@ enum class Destination(val route: String, val label: String) {
 }
 
 fun selectedDestination(route: String?): Destination = Destination.forRoute(route)
+
+const val SETTINGS_ROUTE: String = "settings"
