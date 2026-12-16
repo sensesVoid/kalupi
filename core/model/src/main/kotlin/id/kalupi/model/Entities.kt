@@ -70,10 +70,14 @@ data class PaySchedule(
     val effectiveFrom: LocalDate,
 )
 
+// id is the start date: periods are naturally keyed, so an Allocation can reference one
+// without anything having to mint and thread an id through pure functions.
 data class BudgetPeriod(
     val start: LocalDate,
     val end: LocalDate,
     val index: Int,
+    val closedAt: Instant? = null,
+    val id: String = start.toString(),
 )
 
 data class Allocation(

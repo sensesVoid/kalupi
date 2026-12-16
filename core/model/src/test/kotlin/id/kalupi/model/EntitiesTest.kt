@@ -2,10 +2,17 @@ package id.kalupi.model
 
 import java.time.Instant
 import java.time.LocalDate
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class EntitiesTest {
+
+    @Test fun `a period is keyed by its start date`() {
+        val period = BudgetPeriod(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 31), index = 0)
+        assertEquals("2026-12-16", period.id)
+        assertEquals(null, period.closedAt)
+    }
 
     @Test fun `transaction amount must be positive`() {
         assertThrows(IllegalArgumentException::class.java) {
