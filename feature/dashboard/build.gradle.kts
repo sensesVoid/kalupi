@@ -1,5 +1,5 @@
 plugins {
-    id("kalupi.android.library")
+    id("kalupi.feature")
 }
 
 android {

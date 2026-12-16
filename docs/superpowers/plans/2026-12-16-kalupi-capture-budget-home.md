@@ -1,4 +1,4 @@
-# Plan 2: Capture, Budget and Home (M3–M5) Implementation Plan
+﻿# Plan 2: Capture, Budget and Home (M3–M5) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -70,7 +70,7 @@ Each feature is one module with `ui/` (screens), `XxxViewModel.kt`, and `di`-fre
 - Create: `feature/dashboard/src/main/kotlin/id/kalupi/dashboard/DashboardRoute.kt` (and the same stub for the other three)
 
 **Interfaces:**
-- Produces: modules `:feature:dashboard`, `:feature:transactions`, `:feature:budgets`, `:feature:settings`, each applying `kalupi.android.feature` and depending on `projects.core.model`, `projects.core.domain`, `projects.core.data`, `projects.core.designsystem`, `projects.core.common`.
+- Produces: modules `:feature:dashboard`, `:feature:transactions`, `:feature:budgets`, `:feature:settings`, each applying `kalupi.feature` and depending on `projects.core.model`, `projects.core.domain`, `projects.core.data`, `projects.core.designsystem`, `projects.core.common`.
 - Produces: catalog aliases `androidx-lifecycle-viewmodel-compose`, `androidx-lifecycle-runtime-compose`, `kotlinx-coroutines-test`.
 - Produces: one `@Composable fun XxxRoute()` per feature (empty body), so Task 2 can wire navigation before any screen exists.
 - Produces: `kalupi.android.library` now supplies Robolectric test configuration, so a module gets JVM Android tests by applying the plugin and adding `testImplementation(libs.robolectric)`.
@@ -89,7 +89,7 @@ Expected: PASS, the same test counts as before the move.
 Add the four `feature/*` modules to `settings.gradle.kts` and write each `build.gradle.kts` as:
 
 ```kotlin
-plugins { id("kalupi.android.feature") }
+plugins { id("kalupi.feature") }
 
 android { namespace = "id.kalupi.dashboard" }
 
