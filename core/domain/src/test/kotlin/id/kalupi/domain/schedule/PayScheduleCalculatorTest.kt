@@ -50,6 +50,7 @@ class PayScheduleCalculatorTest {
     @Test fun `periods do not overlap and leave no gap across a year`() {
         val calc = DefaultPayScheduleCalculator(semiMonthly(15, 30))
         val periods = calc.periodsBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31))
+        assertTrue(periods.isNotEmpty())
         periods.zipWithNext().forEach { (a, b) -> assertEquals(a.end.plusDays(1), b.start) }
     }
 

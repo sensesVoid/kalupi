@@ -28,21 +28,6 @@ class DefaultPayScheduleCalculator(
 
     private val holidays: Set<LocalDate> = holidayProvider.holidays()
 
-    init {
-        when (schedule.frequency) {
-            PayFrequency.SEMI_MONTHLY -> {
-                val day2 = requireNotNull(schedule.anchorDay2) { "semi-monthly schedule requires anchorDay2" }
-                require(schedule.anchorDay1 in 1..MAX_ANCHOR_DAY) { "anchor day must be between 1 and 31" }
-                require(day2 in 1..MAX_ANCHOR_DAY) { "anchor day must be between 1 and 31" }
-            }
-            PayFrequency.MONTHLY -> require(schedule.anchorDay1 in 1..MAX_ANCHOR_DAY) {
-                "anchor day must be between 1 and 31"
-            }
-            // Weekly/biweekly anchor on effectiveFrom; irregular has no anchor at all.
-            PayFrequency.WEEKLY, PayFrequency.BIWEEKLY, PayFrequency.IRREGULAR -> Unit
-        }
-    }
-
     override fun periodContaining(date: LocalDate): BudgetPeriod {
         requireKnownPeriods()
         val starts = startsAround(date)
@@ -168,7 +153,6 @@ class DefaultPayScheduleCalculator(
     }
 
     private companion object {
-        const val MAX_ANCHOR_DAY: Int = 31
         const val PADDING_MONTHS: Long = 3
         const val GENERATION_MARGIN_DAYS: Long = 31
         const val WEEKLY_STEP_DAYS: Long = 7

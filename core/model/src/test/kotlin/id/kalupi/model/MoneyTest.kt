@@ -37,6 +37,9 @@ class MoneyTest {
         assertThrows(IllegalArgumentException::class.java) { Money.parse("+-5") }
         assertThrows(IllegalArgumentException::class.java) { Money.parse("-+5") }
     }
+    @Test fun `division by zero throws ArithmeticException`() {
+        assertThrows(ArithmeticException::class.java) { Money.ofCentavos(100).div(0) }
+    }
     @Test fun `formatting uses peso symbol and two decimals`() {
         assertEquals("₱1,240.00", MoneyFormatter.format(Money.ofCentavos(124000)))
         assertEquals("₱0.05", MoneyFormatter.format(Money.ofCentavos(5)))

@@ -50,5 +50,8 @@ interface AccountDao {
     fun observeBalances(): Flow<List<AccountBalance>>
 
     @Query("SELECT * FROM account ORDER BY id")
+    fun observeAll(): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM account ORDER BY id")
     suspend fun all(): List<AccountEntity>
 }

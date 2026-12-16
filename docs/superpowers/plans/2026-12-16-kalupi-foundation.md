@@ -433,7 +433,7 @@ git commit -m "feat: pay schedule with month clamp and banking-day shift"
 
 **Interfaces:**
 - Consumes: `Money`, `Allocation`, `Category`, `Transaction`, `Ledger`, `BudgetPeriod`.
-- Produces: `EnvelopeEngine.available(category: Category, allocations: List<Allocation>, transactions: List<Transaction>): Money`; `EnvelopeEngine.totalAvailable(categories, allocations, transactions): Money`; `EnvelopeEngine.safeToSpend(categories, allocations, transactions): Money`; `EnvelopeEngine.assign(current: List<Allocation>, categoryId: CategoryId, amount: Money, periodId: PeriodId, openPeriod: PeriodId): List<Allocation>` — throws `IllegalArgumentException` when `periodId != openPeriod`; `EnvelopeEngine.closePeriod(categories, allocations, transactions, openPeriod): List<Allocation>`.
+- Produces: `EnvelopeEngine.available(category: Category, allocations: List<Allocation>, transactions: List<Transaction>): Money`; `EnvelopeEngine.totalAvailable(categories, allocations, transactions): Money`; `EnvelopeEngine.safeToSpend(categories, allocations, transactions): Money`; `EnvelopeEngine.assign(current: List<Allocation>, categoryId: CategoryId, amount: Money, periodId: PeriodId, openPeriod: PeriodId): List<Allocation>` — throws `IllegalArgumentException` when `periodId != openPeriod`; `EnvelopeEngine.closePeriod(categories, allocations, transactions, nextPeriodId): List<Allocation>`.
 
 - [ ] **Step 1: Write the failing tests, including both Review Focus cases**
 
@@ -460,19 +460,19 @@ git commit -m "feat: pay schedule with month clamp and banking-day shift"
 @Test fun `close period sweeps an unspent spendable envelope into the next period as a negative assignment`() {
     val allocs = listOf(alloc("food", "p1", 100000))
     val txs = listOf(expense("food", 60000))
-    val next = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
+    val next = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
     val p2Row = next.single { it.categoryId == "food" && it.periodId == "p2" }
     assertEquals(Money.ofCentavos(-40000), p2Row.assigned)
 }
 @Test fun `a negative envelope carries forward without sweeping`() {
     val allocs = listOf(alloc("food", "p1", 50000))
     val txs = listOf(expense("food", 90000))
-    val next = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
+    val next = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
     assertTrue(next.none { it.periodId == "p2" && it.categoryId == "food" })
 }
 @Test fun `a positive adjustment envelope returns to ready to assign at close`() {
     val allocs = listOf(alloc("adjust", "p1", 30000))
-    val next = engine.closePeriod(listOf(adjustment), allocs, emptyList(), openPeriod = p2)
+    val next = engine.closePeriod(listOf(adjustment), allocs, emptyList(), nextPeriodId = p2)
     assertEquals(Money.ofCentavos(-30000), next.single { it.periodId == "p2" }.assigned)
 }
 @Test fun `assign rejects a period that is not open`() {

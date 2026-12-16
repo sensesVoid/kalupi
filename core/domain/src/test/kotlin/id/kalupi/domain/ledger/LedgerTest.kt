@@ -161,7 +161,7 @@ class LedgerTest {
     @Test fun `balance sums signed deltas onto the opening balance`() {
         val txs = listOf(
             aTransaction(kind = TransactionKind.INCOME, amount = Money.ofPesos(5000)),
-            aTransaction(kind = TransactionKind.EXPENSE, amount = Money.ofPesos(1200)),
+            aTransaction(kind = TransactionKind.EXPENSE, amount = Money.ofPesos(1200), categoryId = "food"),
         )
         assertEquals(Money.ofPesos(3800), Ledger.balance(anAccount(AccountType.EWALLET), txs))
         assertEquals(

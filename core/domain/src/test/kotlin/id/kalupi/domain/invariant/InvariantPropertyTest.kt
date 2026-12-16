@@ -104,7 +104,7 @@ class InvariantPropertyTest {
             amount = Money.ofPesos(5_000), date = LocalDate.of(2026, 12, 2), categoryId = null,
         )
         val allocs = engine.assign(emptyList(), "food", Money.ofPesos(1_000), p1.id, openPeriod = p1.id)
-        val closedAllocs = engine.closePeriod(listOf(food), allocs, listOf(income), openPeriod = p2.id)
+        val closedAllocs = engine.closePeriod(listOf(food), allocs, listOf(income), nextPeriodId = p2.id)
         val txsBefore = listOf(income)
         val before = engine.available(food, closedAllocs, txsBefore)
         val backdated = aTransaction(
@@ -205,8 +205,13 @@ class InvariantPropertyTest {
         val kind = TransactionKind.entries.random(random)
         val skipped = kind == TransactionKind.TRANSFER_OUT || kind == TransactionKind.TRANSFER_IN ||
             SignRules.validate(account.type, kind).isFailure
-        val categoryId = if (skipped) null else categoryFor(kind, world.categories, random)?.id
-        if (skipped || (isEnvelopeKind(kind) && categoryId == null)) return null
+        if (skipped) return null
+        // Envelope kinds carry the picked category; the rest carry none (Transaction.init enforces both).
+        val categoryId = if (isEnvelopeKind(kind)) {
+            checkNotNull(categoryFor(kind, world.categories, random)) { "no category pool for $kind" }.id
+        } else {
+            null
+        }
         val amount = randomAmount(random)
         val date = randomDate(random, world.periods, world.openIndex)
         if (date.isBefore(world.periods[world.openIndex].start)) hit("backdated")
@@ -269,7 +274,7 @@ class InvariantPropertyTest {
         for ((_, balance) in predicted) world.readyAccumulated += balance
         if (predicted.isNotEmpty()) hit("sweep")
         world.allocations = engine.closePeriod(
-            world.categories, world.allocations, world.transactions, openPeriod = nextPeriod.id,
+            world.categories, world.allocations, world.transactions, nextPeriodId = nextPeriod.id,
         )
         world.openIndex++
         return "closePeriod to=${nextPeriod.id} predictedSweeps=$predicted"

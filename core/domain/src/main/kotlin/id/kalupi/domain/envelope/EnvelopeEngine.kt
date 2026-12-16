@@ -46,17 +46,17 @@ object EnvelopeEngine {
         return upsert(current, Allocation(categoryId = categoryId, periodId = periodId, assigned = amount))
     }
 
-    // openPeriod is the period being opened; sweep rows land there as negative assignments, so
+    // nextPeriodId is the period being opened; sweep rows land there as negative assignments, so
     // derived ready-to-assign (netCashable - totalAvailable) rises with no stored update.
     fun closePeriod(
         categories: List<Category>,
         allocations: List<Allocation>,
         transactions: List<Transaction>,
-        openPeriod: String,
+        nextPeriodId: String,
     ): List<Allocation> = categories.fold(allocations) { result, category ->
         val balance = available(category, allocations, transactions)
         if (balance > Money.ZERO && sweepsAtClose(category)) {
-            upsert(result, Allocation(categoryId = category.id, periodId = openPeriod, assigned = -balance))
+            upsert(result, Allocation(categoryId = category.id, periodId = nextPeriodId, assigned = -balance))
         } else {
             result
         }

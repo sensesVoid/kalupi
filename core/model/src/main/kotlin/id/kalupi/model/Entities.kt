@@ -42,6 +42,14 @@ data class Transaction(
         val isTransfer = kind == TransactionKind.TRANSFER_OUT || kind == TransactionKind.TRANSFER_IN
         require(!isTransfer || transferGroupId != null) { "transfer requires a group id" }
         require(isTransfer || transferGroupId == null) { "non-transfer must not carry a group id" }
+        val touchesEnvelope = when (kind) {
+            TransactionKind.EXPENSE, TransactionKind.REFUND, TransactionKind.DEBT_PAYMENT,
+            TransactionKind.ADJUSTMENT_INCREASE, TransactionKind.ADJUSTMENT_DECREASE -> true
+            TransactionKind.INCOME, TransactionKind.LOAN_PROCEEDS,
+            TransactionKind.TRANSFER_OUT, TransactionKind.TRANSFER_IN -> false
+        }
+        require(!touchesEnvelope || categoryId != null) { "$kind requires a category" }
+        require(touchesEnvelope || categoryId == null) { "$kind must not carry a category" }
     }
 }
 
@@ -68,7 +76,26 @@ data class PaySchedule(
     val anchorDay1: Int,
     val anchorDay2: Int?,
     val effectiveFrom: LocalDate,
-)
+) {
+    init {
+        when (frequency) {
+            PayFrequency.SEMI_MONTHLY -> {
+                require(anchorDay1 in 1..MAX_ANCHOR_DAY) { "anchor day must be between 1 and 31" }
+                val day2 = requireNotNull(anchorDay2) { "semi-monthly schedule requires anchorDay2" }
+                require(day2 in 1..MAX_ANCHOR_DAY) { "anchor day must be between 1 and 31" }
+            }
+            PayFrequency.MONTHLY -> require(anchorDay1 in 1..MAX_ANCHOR_DAY) {
+                "anchor day must be between 1 and 31"
+            }
+            // Weekly/biweekly anchor on effectiveFrom; irregular has no anchor at all.
+            PayFrequency.WEEKLY, PayFrequency.BIWEEKLY, PayFrequency.IRREGULAR -> Unit
+        }
+    }
+
+    private companion object {
+        const val MAX_ANCHOR_DAY: Int = 31
+    }
+}
 
 // id is the start date: periods are naturally keyed, so an Allocation can reference one
 // without anything having to mint and thread an id through pure functions.

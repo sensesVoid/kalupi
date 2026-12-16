@@ -23,7 +23,7 @@ class EntitiesTest {
 
     @Test fun `transaction amount must be positive`() {
         assertThrows(IllegalArgumentException::class.java) {
-            aTransaction(kind = TransactionKind.EXPENSE, amount = Money.ofCentavos(-100))
+            aTransaction(kind = TransactionKind.EXPENSE, amount = Money.ofCentavos(-100), categoryId = "c1")
         }
     }
 
@@ -35,7 +35,38 @@ class EntitiesTest {
 
     @Test fun `non-transfer must not carry a group id`() {
         assertThrows(IllegalArgumentException::class.java) {
-            aTransaction(kind = TransactionKind.EXPENSE, transferGroupId = "g1")
+            aTransaction(kind = TransactionKind.EXPENSE, categoryId = "c1", transferGroupId = "g1")
+        }
+    }
+
+    @Test fun `envelope kinds require a category`() {
+        val envelopeKinds = listOf(
+            TransactionKind.EXPENSE,
+            TransactionKind.REFUND,
+            TransactionKind.DEBT_PAYMENT,
+            TransactionKind.ADJUSTMENT_INCREASE,
+            TransactionKind.ADJUSTMENT_DECREASE,
+        )
+        envelopeKinds.forEach { kind ->
+            assertThrows(IllegalArgumentException::class.java) {
+                aTransaction(kind = kind, categoryId = null)
+            }
+            aTransaction(kind = kind, categoryId = "c1")
+        }
+    }
+
+    @Test fun `non-envelope kinds require no category`() {
+        listOf(TransactionKind.INCOME, TransactionKind.LOAN_PROCEEDS).forEach { kind ->
+            assertThrows(IllegalArgumentException::class.java) {
+                aTransaction(kind = kind, categoryId = "c1")
+            }
+            aTransaction(kind = kind, categoryId = null)
+        }
+        listOf(TransactionKind.TRANSFER_OUT, TransactionKind.TRANSFER_IN).forEach { kind ->
+            assertThrows(IllegalArgumentException::class.java) {
+                aTransaction(kind = kind, categoryId = "c1", transferGroupId = "g1")
+            }
+            aTransaction(kind = kind, categoryId = null, transferGroupId = "g1")
         }
     }
 
@@ -53,7 +84,7 @@ class EntitiesTest {
 
     @Test fun `a zero amount is rejected, not only a negative one`() {
         assertThrows(IllegalArgumentException::class.java) {
-            aTransaction(kind = TransactionKind.EXPENSE, amount = Money.ZERO)
+            aTransaction(kind = TransactionKind.EXPENSE, amount = Money.ZERO, categoryId = "c1")
         }
     }
 
@@ -67,6 +98,33 @@ class EntitiesTest {
         assertThrows(IllegalArgumentException::class.java) {
             anAccount(type = AccountType.CREDIT_LINE, debtId = null)
         }
+    }
+
+    @Test fun `semi monthly schedule requires both anchors in range`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            aPaySchedule(PayFrequency.SEMI_MONTHLY, anchorDay1 = 15, anchorDay2 = null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            aPaySchedule(PayFrequency.SEMI_MONTHLY, anchorDay1 = 0, anchorDay2 = 30)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            aPaySchedule(PayFrequency.SEMI_MONTHLY, anchorDay1 = 15, anchorDay2 = 32)
+        }
+        aPaySchedule(PayFrequency.SEMI_MONTHLY, anchorDay1 = 15, anchorDay2 = 30)
+    }
+
+    @Test fun `monthly schedule requires its anchor in range`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            aPaySchedule(PayFrequency.MONTHLY, anchorDay1 = 0, anchorDay2 = null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            aPaySchedule(PayFrequency.MONTHLY, anchorDay1 = 32, anchorDay2 = null)
+        }
+        aPaySchedule(PayFrequency.MONTHLY, anchorDay1 = 15, anchorDay2 = null)
+    }
+
+    @Test fun `irregular schedule has no anchor rules`() {
+        aPaySchedule(PayFrequency.IRREGULAR, anchorDay1 = 0, anchorDay2 = null)
     }
 
     private fun aTransaction(
@@ -100,6 +158,18 @@ class EntitiesTest {
         archived = false,
         goalTarget = goalTarget,
         goalDate = goalDate,
+    )
+
+    private fun aPaySchedule(
+        frequency: PayFrequency,
+        anchorDay1: Int = 15,
+        anchorDay2: Int? = 30,
+    ): PaySchedule = PaySchedule(
+        id = "s1",
+        frequency = frequency,
+        anchorDay1 = anchorDay1,
+        anchorDay2 = anchorDay2,
+        effectiveFrom = LocalDate.of(2026, 1, 1),
     )
 
     private fun anAccount(

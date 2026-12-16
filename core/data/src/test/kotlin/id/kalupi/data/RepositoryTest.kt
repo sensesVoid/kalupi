@@ -84,6 +84,15 @@ class RepositoryTest {
     }
 
     @Test
+    fun `empty database yields a normal home state with zero figures`() = runBlocking {
+        val home = budgetRepository.observeHome().first()
+        assertEquals(HomeState.NORMAL, home.state)
+        assertEquals(Money.ZERO, home.netCashable)
+        assertEquals(Money.ZERO, home.readyToAssign)
+        assertEquals(Money.ZERO, home.safeToSpend)
+    }
+
+    @Test
     fun `home state is deficit when net cashable is negative`() = runBlocking {
         givenCash(5_000)
         givenCardDebt(20_000)
@@ -144,6 +153,52 @@ class RepositoryTest {
         assertEquals(Money.ofPesos(3_000), home.readyToAssign)
     }
 
+    @Test
+    fun `two assigns to the same category and period merge into one summed row`() = runBlocking {
+        assign("food", 2_000)
+        assign("food", 1_000)
+        val rows = db.allocationDao().observeAll().first()
+        assertEquals(1, rows.size)
+        assertEquals(Money.ofPesos(3_000), rows.single().toAllocation().assigned)
+    }
+
+    @Test
+    fun `assign to a future period is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                budgetRepository.addAllocation(
+                    Allocation("food", "2027-01-01", Money.ofPesos(100)),
+                    OPEN_PERIOD,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `home flow fails closed on income recorded on a credit line`() {
+        val thrown = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                givenCardDebt(1_000)
+                db.transactionDao().insert(
+                    TransactionEntity(
+                        id = "bad-income",
+                        accountId = "card",
+                        kind = "INCOME",
+                        amountCentavos = 100_000,
+                        date = "2026-12-10",
+                        categoryId = null,
+                        transferGroupId = null,
+                        payee = "Payee",
+                        note = null,
+                        createdAt = "2026-12-16T00:00:00Z",
+                    ),
+                )
+                budgetRepository.observeHome().first()
+            }
+        }
+        assertTrue(thrown.message.orEmpty().contains("bad-income"), "message was: ${thrown.message}")
+    }
+
     // Task 9 compensating test (no foreign keys): insert the same model objects through the
     // real mappers into the real database, then require the DAO/repository answers to equal
     // the domain engine's answers for those models. An orphaned or mis-mapped row diverges.
@@ -179,7 +234,15 @@ class RepositoryTest {
         )
         accounts.forEach { accountRepository.add(it) }
         categories.forEach { budgetRepository.addCategory(it) }
-        allocations.forEach { budgetRepository.addAllocation(it) }
+        allocations.forEach { allocation ->
+            // The 2026-12-01 row was written when it was the open period; the guarded write
+            // path now only admits the open period, so seed the historical row through the DAO.
+            if (allocation.periodId == OPEN_PERIOD) {
+                budgetRepository.addAllocation(allocation, OPEN_PERIOD)
+            } else {
+                db.allocationDao().upsert(allocation.toEntity())
+            }
+        }
         transactions.forEach { transactionRepository.add(it) }
 
         // The scenario itself must satisfy the invariant, or the comparison means nothing.
@@ -316,7 +379,7 @@ class RepositoryTest {
             budgetRepository.addCategory(category("food", EnvelopeType.SPENDABLE))
             foodInserted = true
         }
-        budgetRepository.addAllocation(Allocation(categoryId, OPEN_PERIOD, Money.ofPesos(pesos)))
+        budgetRepository.addAllocation(Allocation(categoryId, OPEN_PERIOD, Money.ofPesos(pesos)), OPEN_PERIOD)
     }
 
     private fun category(id: String, type: EnvelopeType): Category = Category(

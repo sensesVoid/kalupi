@@ -73,7 +73,7 @@ class EnvelopeEngineTest {
     @Test fun `close period sweeps an unspent spendable envelope into the next period as a negative assignment`() {
         val allocs = listOf(alloc("food", p1, 100_000))
         val txs = listOf(expense("food", 60_000))
-        val next = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
+        val next = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
         val p2Row = next.single { it.categoryId == "food" && it.periodId == p2 }
         assertEquals(Money.ofCentavos(-40_000), p2Row.assigned)
     }
@@ -83,7 +83,7 @@ class EnvelopeEngineTest {
         val allocs = listOf(alloc("food", p1, 100_000))
         val txs = listOf(expense("food", 60_000))
         val rtaBefore = cashable - engine.totalAvailable(listOf(food), allocs, txs)
-        val next = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
+        val next = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
         val rtaAfter = cashable - engine.totalAvailable(listOf(food), next, txs)
         assertEquals(Money.ZERO, engine.available(food, next, txs))
         assertEquals(rtaBefore + Money.ofCentavos(40_000), rtaAfter)
@@ -92,8 +92,8 @@ class EnvelopeEngineTest {
     @Test fun `closing an already swept period adds no second sweep`() {
         val allocs = listOf(alloc("food", p1, 100_000))
         val txs = listOf(expense("food", 60_000))
-        val once = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
-        val twice = engine.closePeriod(listOf(food), once, txs, openPeriod = p2)
+        val once = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
+        val twice = engine.closePeriod(listOf(food), once, txs, nextPeriodId = p2)
         assertEquals(Money.ofCentavos(-40_000), twice.single { it.categoryId == "food" && it.periodId == p2 }.assigned)
         assertEquals(once.size, twice.size)
     }
@@ -101,14 +101,14 @@ class EnvelopeEngineTest {
     @Test fun `a negative envelope carries forward without sweeping`() {
         val allocs = listOf(alloc("food", p1, 50_000))
         val txs = listOf(expense("food", 90_000))
-        val next = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
+        val next = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
         assertTrue(next.none { it.periodId == p2 && it.categoryId == "food" })
     }
 
     @Test fun `a zero spendable balance adds no sweep row`() {
         val allocs = listOf(alloc("food", p1, 60_000))
         val txs = listOf(expense("food", 60_000))
-        val next = engine.closePeriod(listOf(food), allocs, txs, openPeriod = p2)
+        val next = engine.closePeriod(listOf(food), allocs, txs, nextPeriodId = p2)
         assertTrue(next.none { it.periodId == p2 && it.categoryId == "food" })
     }
 
@@ -116,7 +116,7 @@ class EnvelopeEngineTest {
         val rolling = category("food", EnvelopeType.SPENDABLE, rolloverEnabled = true)
         val allocs = listOf(alloc("food", p1, 100_000))
         val txs = listOf(expense("food", 60_000))
-        val next = engine.closePeriod(listOf(rolling), allocs, txs, openPeriod = p2)
+        val next = engine.closePeriod(listOf(rolling), allocs, txs, nextPeriodId = p2)
         assertTrue(next.none { it.periodId == p2 && it.categoryId == "food" })
         assertEquals(Money.ofCentavos(40_000), engine.available(rolling, next, txs))
     }
@@ -128,20 +128,20 @@ class EnvelopeEngineTest {
             category("loan", EnvelopeType.DEBT_SERVICE),
         )
         val allocs = cats.map { alloc(it.id, p1, 10_000) }
-        val next = engine.closePeriod(cats, allocs, emptyList(), openPeriod = p2)
+        val next = engine.closePeriod(cats, allocs, emptyList(), nextPeriodId = p2)
         assertTrue(next.none { it.periodId == p2 }, "no envelope of these types may sweep: $next")
     }
 
     @Test fun `a positive adjustment envelope returns to ready to assign at close`() {
         val allocs = listOf(alloc("adjust", p1, 30_000))
-        val next = engine.closePeriod(listOf(adjustment), allocs, emptyList(), openPeriod = p2)
+        val next = engine.closePeriod(listOf(adjustment), allocs, emptyList(), nextPeriodId = p2)
         assertEquals(Money.ofCentavos(-30_000), next.single { it.periodId == p2 }.assigned)
     }
 
     @Test fun `a negative adjustment envelope carries forward without sweeping`() {
         val allocs = listOf(alloc("adjust", p1, 10_000))
         val txs = listOf(expense("adjust", 25_000))
-        val next = engine.closePeriod(listOf(adjustment), allocs, txs, openPeriod = p2)
+        val next = engine.closePeriod(listOf(adjustment), allocs, txs, nextPeriodId = p2)
         assertTrue(next.none { it.periodId == p2 && it.categoryId == "adjust" })
     }
 

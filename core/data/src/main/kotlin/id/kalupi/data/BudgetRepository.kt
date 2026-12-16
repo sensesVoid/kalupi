@@ -1,5 +1,6 @@
 package id.kalupi.data
 
+import id.kalupi.data.mapper.toAccount
 import id.kalupi.data.mapper.toAllocation
 import id.kalupi.data.mapper.toCategory
 import id.kalupi.data.mapper.toEntity
@@ -11,6 +12,7 @@ import id.kalupi.database.dao.AllocationDao
 import id.kalupi.database.dao.CategoryDao
 import id.kalupi.database.dao.PayScheduleDao
 import id.kalupi.database.dao.TransactionDao
+import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.entity.AllocationEntity
 import id.kalupi.database.entity.CategoryEntity
 import id.kalupi.database.entity.PayScheduleEntity
@@ -21,6 +23,7 @@ import id.kalupi.model.Allocation
 import id.kalupi.model.Category
 import id.kalupi.model.Money
 import id.kalupi.model.PaySchedule
+import id.kalupi.model.SignRules
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -52,9 +55,19 @@ class BudgetRepository(
         categoryDao.insert(category.toEntity())
     }
 
-    // shortcut: insert-only allocations, no merge into an existing row; upgrade with the Plan UI assign flow.
-    suspend fun addAllocation(allocation: Allocation) {
-        allocationDao.insert(allocation.toEntity())
+    // @Upsert replaces a row rather than adding to it, so merge here: a second assign to the
+    // same (categoryId, periodId) sums into the existing row, matching EnvelopeEngine.assign.
+    suspend fun addAllocation(allocation: Allocation, openPeriodId: String) {
+        require(allocation.periodId == openPeriodId) {
+            "period ${allocation.periodId} is not the open period $openPeriodId"
+        }
+        val existing = allocationDao.byKey(allocation.categoryId, allocation.periodId)?.toAllocation()
+        val merged = if (existing == null) {
+            allocation
+        } else {
+            allocation.copy(assigned = existing.assigned + allocation.assigned)
+        }
+        allocationDao.upsert(merged.toEntity())
     }
 
     suspend fun addPaySchedule(schedule: PaySchedule) {
@@ -62,29 +75,43 @@ class BudgetRepository(
     }
 
     fun observeHome(): Flow<HomeSnapshot> = combine(
-        accountDao.observeBalances(),
+        combine(accountDao.observeBalances(), accountDao.observeAll()) { balances, accounts ->
+            balances to accounts
+        },
         transactionDao.observeAll(),
         categoryDao.observeAll(),
         allocationDao.observeAll(),
         payScheduleDao.observeAll(),
-    ) { balances, transactions, categories, allocations, schedules ->
-        snapshot(balances, transactions, categories, allocations, schedules)
+    ) { (balances, accounts), transactions, categories, allocations, schedules ->
+        snapshot(balances, accounts, transactions, categories, allocations, schedules)
     }.flowOn(Dispatchers.Default) // mapping and engine math leave the collector's thread (Main in UI)
 
     private fun snapshot(
         balances: List<AccountBalance>,
+        accountEntities: List<AccountEntity>,
         transactionEntities: List<TransactionEntity>,
         categoryEntities: List<CategoryEntity>,
         allocationEntities: List<AllocationEntity>,
         scheduleEntities: List<PayScheduleEntity>,
     ): HomeSnapshot {
         val transactions = transactionEntities.map { it.toTransaction() }
+        // Fail closed before any figure is computed: the SQL balance would happily count an
+        // impossible account/kind pair (e.g. INCOME on a credit line) that Ledger.balance rejects.
+        val accountsById = accountEntities.map { it.toAccount() }.associateBy { it.id }
+        for (tx in transactions) {
+            val account = accountsById[tx.accountId]
+                ?: throw IllegalArgumentException(
+                    "transaction ${tx.id} references unknown account ${tx.accountId}",
+                )
+            val result = SignRules.validate(account.type, tx.kind)
+            require(result.isSuccess) { "transaction ${tx.id}: ${result.exceptionOrNull()?.message}" }
+        }
         val categories = categoryEntities.map { it.toCategory() }
         val allocations = allocationEntities.map { it.toAllocation() }
         val netCashable = Money.ofCentavos(balances.sumOf { it.centavos })
-        // Derived, never accumulated. Allocations are read in full: EnvelopeEngine.available
-        // sums every period's rows, and assign() cannot create a future-period row.
-        // shortcut: no period filter, enforce it in addAllocation if a future-period write appears.
+        // Derived, never accumulated. Allocations are read in full (unfiltered) because
+        // EnvelopeEngine.available sums all periods; the write path is guarded instead —
+        // addAllocation rejects any period other than the open one.
         val readyToAssign = netCashable - EnvelopeEngine.totalAvailable(categories, allocations, transactions)
         val safeToSpend = EnvelopeEngine.safeToSpend(categories, allocations, transactions)
         // Phase 1 stores one active schedule row; if several exist the latest effectiveFrom wins.
