@@ -1,9 +1,12 @@
 package id.kalupi.database
 
 import androidx.room.Room
+import id.kalupi.database.dao.AccountQueries
 import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.entity.AllocationEntity
 import id.kalupi.database.entity.TransactionEntity
+import id.kalupi.model.SignRules
+import id.kalupi.model.TransactionKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -63,22 +66,14 @@ class DaoTest {
 
     @Test
     fun `every kind moves the balance in its signed direction`() = runBlocking {
-        db.accountDao().insert(accountEntity("bank", opening = 1000000))
+        val opening = 1000000L
+        db.accountDao().insert(accountEntity("bank", opening = opening))
         db.transactionDao().insertAll(
-            listOf(
-                txn("bank", "INCOME", 100000),
-                txn("bank", "REFUND", 10000),
-                txn("bank", "TRANSFER_IN", 20000),
-                txn("bank", "LOAN_PROCEEDS", 30000),
-                txn("bank", "ADJUSTMENT_INCREASE", 4000),
-                txn("bank", "EXPENSE", 50000),
-                txn("bank", "TRANSFER_OUT", 6000),
-                txn("bank", "DEBT_PAYMENT", 7000),
-                txn("bank", "ADJUSTMENT_DECREASE", 800),
-            ),
+            TransactionKind.entries.map { kind -> txn("bank", kind.name, 10_000) },
         )
-        // 1000000 + (100000+10000+20000+30000+4000) - (50000+6000+7000+800)
-        assertEquals(1100200L, db.accountDao().balances().single().centavos)
+        // The expected value comes from the domain table, so the SQL CASE cannot drift from it.
+        val expected = opening + TransactionKind.entries.sumOf { SignRules.direction(it) * 10_000L }
+        assertEquals(expected, db.accountDao().balances().single().centavos)
     }
 
     @Test
@@ -120,14 +115,9 @@ class DaoTest {
     fun `balance query plan uses the account index`() = runBlocking {
         db.accountDao().insert(accountEntity("gcash"))
         db.transactionDao().insert(txn("gcash", "INCOME", 1000))
-        // Same join/group shape as AccountDao.balances(); the CASE expression cannot change the plan.
+        // The exact SQL that balances() runs, from the same constant, so the plan cannot be for a query nobody executes.
         val plan = StringBuilder()
-        db.openHelper.writableDatabase.query(
-            "EXPLAIN QUERY PLAN SELECT a.id AS accountId, " +
-                "a.openingBalanceCentavos + COALESCE(SUM(t.amountCentavos), 0) AS centavos " +
-                "FROM account AS a LEFT JOIN txn AS t ON t.accountId = a.id " +
-                "GROUP BY a.id, a.openingBalanceCentavos",
-        ).use { cursor ->
+        db.openHelper.writableDatabase.query(AccountQueries.BALANCES_PLAN).use { cursor ->
             val detail = cursor.getColumnIndex("detail")
             while (cursor.moveToNext()) {
                 plan.append(cursor.getString(detail)).append('\n')

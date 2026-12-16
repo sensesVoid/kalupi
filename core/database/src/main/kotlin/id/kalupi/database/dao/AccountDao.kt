@@ -10,15 +10,10 @@ data class AccountBalance(
     val centavos: Long,
 )
 
-@Dao
-interface AccountDao {
-
-    @Insert
-    suspend fun insert(account: AccountEntity)
-
-    // Direction per kind mirrors SignRules.direction; the opening balance is the only stored figure.
-    @Query(
-        """
+object AccountQueries {
+    // Direction per kind mirrors SignRules.direction; the opening balance is the only stored
+    // figure. The plan test explains this exact text, so the two cannot drift apart.
+    const val BALANCES = """
         SELECT a.id AS accountId,
                a.openingBalanceCentavos + COALESCE(SUM(
                    CASE t.kind
@@ -36,7 +31,17 @@ interface AccountDao {
         FROM account AS a
         LEFT JOIN txn AS t ON t.accountId = a.id
         GROUP BY a.id, a.openingBalanceCentavos
-        """,
-    )
+    """
+
+    const val BALANCES_PLAN = "EXPLAIN QUERY PLAN $BALANCES"
+}
+
+@Dao
+interface AccountDao {
+
+    @Insert
+    suspend fun insert(account: AccountEntity)
+
+    @Query(AccountQueries.BALANCES)
     suspend fun balances(): List<AccountBalance>
 }
