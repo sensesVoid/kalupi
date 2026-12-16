@@ -9,7 +9,6 @@ class KalupiAndroidFeaturePlugin : Plugin<Project> {
         project.plugins.apply(KalupiAndroidLibraryPlugin::class.java)
 
         val libs = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
-        val version = libs.findVersion("navigation").get().requiredVersion
-        project.dependencies.add("implementation", "androidx.navigation:navigation-compose:$version")
+        project.dependencies.add("implementation", libs.findLibrary("androidx-navigation-compose").get().get())
     }
 }

@@ -16,15 +16,27 @@ subprojects {
             group = "verification"
             description = "Fails if Double/Float appears in this money module."
             doLast {
-                val pattern = Regex("""(?<![A-Za-z0-9_])(Double|Float|toDouble|toFloat)(?![A-Za-z0-9_])""")
+                // Words catch the type or a conversion. Literals catch a Double/Float that never
+                // names its type: 1.0, 1e5 and 1f are floating point in Kotlin with no other spelling.
+                val banned = listOf(
+                    Regex("""(?<![A-Za-z0-9_])(Double|Float|toDouble|toFloat)(?![A-Za-z0-9_])"""),
+                    Regex("""(?<![A-Za-z0-9])\d[\d_]*\.\d"""),
+                    Regex("""(?<![A-Za-z0-9])\d[\d_]*[eE][+-]?\d+"""),
+                    Regex("""(?<![A-Za-z0-9])\d[\d_]*[fF](?![A-Za-z0-9_])"""),
+                )
                 val offenders = project.fileTree(projectDir.resolve("src")) { include("**/*.kt") }
                     .flatMap { file ->
-                        val text = file.readText()
-                            .replace(Regex("""/\*[\s\S]*?\*/"""), "")
-                            .replace(Regex("""//[^\n]*"""), "")
-                        pattern.findAll(text).map { "${file.path}: ${it.value}" }.toList()
+                        val code = file.readText()
+                            .replace(Regex("""/\*[\s\S]*?\*/""")) { it.value.replace(Regex("[^\n]"), " ") }
+                        code.lineSequence().withIndex().flatMap { (index, line) ->
+                            val text = line.substringBefore("//")
+                            banned.mapNotNull { rule ->
+                                rule.find(text)?.let { "${file.path}:${index + 1}: ${it.value}" }
+                            }
+                        }.toList()
                     }
-                // shortcut: string literals mentioning Double/Float also fail; revisit only if a legit string needs one.
+                // shortcut: a string literal containing "//" hides the rest of its line from this scan;
+                // so does a legit string that looks like a number. Both are visible in review.
                 check(offenders.isEmpty()) {
                     "Double/Float forbidden in money modules:\n${offenders.joinToString("\n")}"
                 }

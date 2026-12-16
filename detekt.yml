@@ -1,7 +1,8 @@
 # Money is Long centavos: Double/Float are banned in core:model and core:domain.
 # Detekt 1.23.7 has no rule that bans a type, so ForbiddenImport covers imports and
-# the verifyNoFloatingPointTypes task bound to `detekt` (root build.gradle.kts)
-# covers built-in Double/Float/toDouble/toFloat uses that need no import.
+# the verifyNoFloatingPointTypes task bound to `detekt` (root build.gradle.kts) covers
+# built-in Double/Float, the conversions toDouble/toFloat, and their literals
+# (1.0, 1e5, 1f) — none of which need an import.
 style:
   ForbiddenImport:
     active: true
