@@ -19,12 +19,14 @@ the newest *locally satisfiable* stack is pinned instead of upgrading.
 | androidx.core:core-ktx | 1.15.0 | Kotlin-2.0-era AndroidX release; compiled against SDK 35. |
 | androidx.activity:activity-compose | 1.9.3 | Older than BOM 2025.11.01 but metadata-compatible with Kotlin 2.0.21; cached locally. |
 | androidx.navigation:navigation-compose | 2.8.4 | Kotlin 2.0-era Navigation release; only the `kalupi.feature` plugin consumes it in this plan. |
-| androidx.room:room-ktx | 2.6.1 | Last Room line built against Kotlin metadata the 2.0.21 compiler reads. Runtime pinned now; the compiler (KSP, must be `2.0.21-1.0.28` to match Kotlin 2.0.21) is added with the entities in Task 9 — no KSP in Task 1. |
+| androidx.room:room-ktx (+ room-compiler) | 2.6.1 | Last Room line built against Kotlin metadata the 2.0.21 compiler reads. Runtime pinned in Task 1; Task 9 adds the compiler via KSP (below) in `:core:database` only. |
+| KSP (`com.google.devtools.ksp`) | 2.0.21-1.0.28 | KSP releases are keyed to the Kotlin version, so this is the release paired with Kotlin 2.0.21. Added in Task 9 solely to run the Room compiler in `:core:database` (controller rule 1's no-KSP stance covered Hilt/Plan 1 scaffolding, not Room codegen); declared `apply false` at the root and applied only in `:core:database`. Also sets `room.schemaLocation` so `core/database/schemas/.../1.json` is exported and committed. |
 | kotlinx-coroutines-android | 1.9.0 | Pairs with Kotlin 2.0.21; cached locally. |
 | JUnit Jupiter | 5.10.2 (+ platform-launcher 1.10.2) | JUnit 5 platform used by every module's unit tests via the convention plugins. |
 | Detekt | 1.23.7 | Last 1.x line; its embedded Kotlin parser matches Kotlin 2.0.21. Detekt 1.23.7 has no built-in rule that bans a *type* (`ForbiddenClass` does not exist in 1.23.x): `detekt.yml` therefore registers `ForbiddenImport` for `kotlin.Double`/`kotlin.Float` (and `java.lang` equivalents), and a small source scan bound to the `detekt` task in `core:model`/`core:domain` catches built-in type references that need no import. |
 | Hilt | — (none) | Deferred to Plan 2 (ruling R2): no plugin, dependency, or KSP in Plan 1. |
-| Robolectric | — (none in Task 1) | Task 9 (ruling R3) runs DAO tests on the JVM; it pins a Robolectric release supporting SDK 35 when it adds its tests. |
+| Robolectric | 4.14.1 (Task 9) | Runs DAO tests on the JVM with an in-memory Room database (ruling R3). Per Robolectric's compatibility table, 4.14.x covers API 21–35 and was built against Gradle 8.10.2 / AGP 8.7.1 — the nearest line below the pinned Gradle 8.11.1 / AGP 8.9.1 — and SDK 35 needs JDK 17, which is pinned. Verified green in `:core:database:test`. Test JVM gets the `--add-opens` flags Robolectric requires on JDK 17. |
+| JUnit Vintage Engine | 5.10.2 (Task 9) | Robolectric's runner is JUnit 4 (`RobolectricTestRunner`); vintage runs it on the JUnit Platform the convention plugins already configure. Test assertions remain Jupiter per controller rule 10. |
 
 SDK location is taken from `ANDROID_HOME` (`C:\Users\geral\Android\Sdk`);
 `local.properties` stays git-ignored and machine-local.
