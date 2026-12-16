@@ -236,8 +236,8 @@ Refusing an operation is cheaper than modelling it wrong, and the invariant must
 | `Transaction` | id, accountId, kind, amount, date, categoryId?, payee, note, transferGroupId?, createdAt | `amount` always positive. `kind ∈ {EXPENSE, INCOME, TRANSFER, REFUND, DEBT_PAYMENT, LOAN_PROCEEDS, ADJUSTMENT}`. Polarity comes from a single `signedEffect(accountType, kind)` function with tests for every combination |
 | `Category` | id, name, envelopeType, group, rolloverEnabled, archived, goalTarget?, goalDate? | `envelopeType` per §7.5. Goal targets live here, not in a separate table |
 | `PaySchedule` | id, frequency, anchorDay1, anchorDay2?, effectiveFrom | One active row |
-| `BudgetPeriod` | id, start, end, index, closedAt | Persisted on close for reporting only; nothing is frozen |
-| `Allocation` | id, categoryId, periodId, assigned | `available = Σ assigned + Σ activity − Σ swept`, derived across prior periods. No `carryIn` column |
+| `Allocation` | categoryId, periodId, assigned | Keyed by `(categoryId, periodId)` — no surrogate id, so pure functions can create allocations without minting one. `available = Σ assigned + Σ activity − Σ swept`, derived across prior periods. No `carryIn` column |
+| `BudgetPeriod` | id (= start date), start, end, index, closedAt | `id` is the ISO start date: periods are naturally keyed, so an `Allocation` can reference one. Persisted on close for reporting only; nothing is frozen |
 | `Debt` | id, name, isCreditLine, openingBalance?, annualRate?, termPeriods?, fixedPayment?, minimumPayment?, dueDay? | `openingBalance` only for term loans; credit-line balances derive from their account |
 | `DebtPayment` | id, debtId, amount, principal, interest, date, transactionId | `principal + interest == amount`. Reporting only; does not affect the invariant |
 | `RecurringRule` | id, categoryId, expectedAmount, dayOfMonth, nextDue, lastSeen | Generates expectations, never transactions |
