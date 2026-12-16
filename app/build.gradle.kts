@@ -40,4 +40,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(projects.core.designsystem)
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testImplementation("org.junit.platform:junit-platform-launcher:1.10.2")
+    testImplementation("org.robolectric:robolectric:4.8.1")
+    testImplementation("org.junit.vintage:junit-vintage-engine:5.10.2")
 }

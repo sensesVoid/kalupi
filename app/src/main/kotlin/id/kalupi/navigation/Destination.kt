@@ -1,0 +1,11 @@
+package id.kalupi.navigation
+
+enum class Destination(val route: String, val label: String) {
+    HOME("home", "Home"), ACTIVITY("activity", "Activity"), PLAN("plan", "Plan"), INSIGHTS("insights", "Insights");
+
+    companion object {
+        fun forRoute(route: String?): Destination = values().firstOrNull { it.route == route } ?: HOME
+    }
+}
+
+fun selectedDestination(route: String?): Destination = Destination.forRoute(route)
