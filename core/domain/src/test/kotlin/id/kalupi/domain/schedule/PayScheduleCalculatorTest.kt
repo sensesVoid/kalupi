@@ -107,6 +107,9 @@ class PayScheduleCalculatorTest {
         val p = calc.periodContaining(LocalDate.of(2026, 3, 1))
         assertEquals(LocalDate.of(2026, 2, 27), p.start)
         assertEquals(LocalDate.of(2026, 3, 29), p.end)
+        // Both anchors clamp onto the same day, so the list must not contain a duplicate start.
+        val february = calc.periodsBetween(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28))
+        assertEquals(listOf(LocalDate.of(2026, 1, 30), LocalDate.of(2026, 2, 27)), february.map { it.start })
     }
 
     @Test fun `next payday after the shifted friday 2026-12-18 is 2027-01-19`() {

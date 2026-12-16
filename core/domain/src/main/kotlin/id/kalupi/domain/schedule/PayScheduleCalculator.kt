@@ -58,11 +58,14 @@ class DefaultPayScheduleCalculator(
         }
         val starts = startsIn(from.minusMonths(PADDING_MONTHS), to.plusMonths(PADDING_MONTHS))
         val firstIndex = starts.indexOfLast { !it.isAfter(from) }
+        // Consecutive periods differ by exactly one payday, so count the first index once
+        // instead of walking back to the anchor for every period returned.
+        val indexOfFirst = periodIndex(starts[firstIndex])
         return starts.drop(firstIndex)
             .takeWhile { !it.isAfter(to) }
             .mapIndexed { offset, start ->
                 val next = starts[firstIndex + offset + 1]
-                BudgetPeriod(start, next.minusDays(1), periodIndex(start))
+                BudgetPeriod(start, next.minusDays(1), indexOfFirst + offset)
             }
     }
 
