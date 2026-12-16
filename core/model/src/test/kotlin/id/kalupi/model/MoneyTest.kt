@@ -4,13 +4,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
-// Decimal points are joined explicitly so the money scan does not read these strings as floating-point literals.
+// Money is Long centavos, so every expectation here is an exact integer count.
 class MoneyTest {
     @Test fun `parse strips currency symbol and thousands separators`() {
-        assertEquals(124050L, Money.parse("₱1,240" + "." + "50").centavos)
+        assertEquals(124050L, Money.parse("₱1,240.50").centavos)
     }
     @Test fun `parse rejects three decimal places`() {
-        assertThrows(IllegalArgumentException::class.java) { Money.parse("1,240" + "." + "501") }
+        assertThrows(IllegalArgumentException::class.java) { Money.parse("1,240.501") }
     }
     @Test fun `parse accepts whole pesos without separator`() {
         assertEquals(50000L, Money.parse("500").centavos)
@@ -24,8 +24,8 @@ class MoneyTest {
         assertEquals(Money.ofCentavos(334), Money.ofCentavos(1001).div(3))
     }
     @Test fun `formatting uses peso symbol and two decimals`() {
-        assertEquals("₱1,240" + "." + "00", MoneyFormatter.format(Money.ofCentavos(124000)))
-        assertEquals("₱0" + "." + "05", MoneyFormatter.format(Money.ofCentavos(5)))
-        assertEquals("-₱1,240" + "." + "00", MoneyFormatter.format(Money.ofCentavos(-124000)))
+        assertEquals("₱1,240.00", MoneyFormatter.format(Money.ofCentavos(124000)))
+        assertEquals("₱0.05", MoneyFormatter.format(Money.ofCentavos(5)))
+        assertEquals("-₱1,240.00", MoneyFormatter.format(Money.ofCentavos(-124000)))
     }
 }

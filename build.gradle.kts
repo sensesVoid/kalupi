@@ -24,7 +24,9 @@ subprojects {
                     Regex("""(?<![A-Za-z0-9])\d[\d_]*[eE][+-]?\d+"""),
                     Regex("""(?<![A-Za-z0-9])\d[\d_]*[fF](?![A-Za-z0-9_])"""),
                 )
-                val offenders = project.fileTree(projectDir.resolve("src")) { include("**/*.kt") }
+                // Production sources only: the invariant protects the shipped money model, and a
+                // test that proves "1,240.50" parses must be able to write that string.
+                val offenders = project.fileTree(projectDir.resolve("src/main")) { include("**/*.kt") }
                     .flatMap { file ->
                         val code = file.readText()
                             .replace(Regex("""/\*[\s\S]*?\*/""")) { it.value.replace(Regex("[^\n]"), " ") }
