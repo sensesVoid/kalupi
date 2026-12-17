@@ -33,6 +33,9 @@ data class ActivityUiState(
     val hasMore: Boolean = true,
     val isLoading: Boolean = false,
     val error: String? = null,
+    val filter: ActivityFilter = ActivityFilter(),
+    val accountNames: Map<String, String> = emptyMap(),
+    val categoryNames: Map<String, String> = emptyMap(),
 )
 
 class ActivityViewModel(
@@ -55,7 +58,29 @@ class ActivityViewModel(
     fun refresh() {
         generation++
         loadJob?.cancel()
-        _state.value = ActivityUiState(hasMore = true, isLoading = true)
+        val previous = _state.value
+        _state.value = ActivityUiState(
+            hasMore = true,
+            isLoading = true,
+            filter = previous.filter,
+            accountNames = previous.accountNames,
+            categoryNames = previous.categoryNames,
+        )
+        launchLoad(reset = true)
+    }
+
+    // Synchronous loading state, so a waiter after setFilter really waits for the new page.
+    fun setFilter(filter: ActivityFilter) {
+        generation++
+        loadJob?.cancel()
+        val previous = _state.value
+        _state.value = ActivityUiState(
+            hasMore = true,
+            isLoading = true,
+            filter = filter,
+            accountNames = previous.accountNames,
+            categoryNames = previous.categoryNames,
+        )
         launchLoad(reset = true)
     }
 
@@ -89,6 +114,7 @@ class ActivityViewModel(
 
     private fun launchLoad(reset: Boolean) {
         val generationAtLaunch = generation
+        val filter = _state.value.filter
         loadJob = scope.launch {
             mutex.withLock {
                 if (generationAtLaunch != generation) {
@@ -99,7 +125,17 @@ class ActivityViewModel(
                         rows.clear()
                         cursor = null
                     }
-                    val page = transactionRepository.page(cursor, pageSize)
+                    val page = transactionRepository.page(
+                        cursor,
+                        pageSize,
+                        dateFrom = filter.dateFrom,
+                        dateTo = filter.dateTo,
+                        minAmount = filter.minAmount,
+                        maxAmount = filter.maxAmount,
+                        categoryId = filter.categoryId,
+                        accountId = filter.accountId,
+                        kind = filter.kind,
+                    )
                     val accountNames = transactionRepository.accountNames()
                     val categoryNames = transactionRepository.categoryNames()
                     if (generationAtLaunch != generation) {
@@ -111,6 +147,9 @@ class ActivityViewModel(
                         groups = group(rows, accountNames, categoryNames),
                         hasMore = page.size == pageSize,
                         isLoading = false,
+                        filter = filter,
+                        accountNames = accountNames,
+                        categoryNames = categoryNames,
                     )
                 } catch (e: CancellationException) {
                     throw e

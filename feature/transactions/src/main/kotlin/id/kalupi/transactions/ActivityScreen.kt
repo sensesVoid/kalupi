@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -38,9 +41,15 @@ fun ActivityRoute(viewModel: ActivityViewModel) {
 private fun ActivityScreen(viewModel: ActivityViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
+    var showFilter by remember { mutableStateOf(false) }
     LaunchedEffect(viewModel) { viewModel.refresh() }
 
     LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            TextButton(onClick = { showFilter = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                Text(if (state.filter.isActive) "Filter • Active" else "Filter")
+            }
+        }
         if (error != null) {
             item {
                 Column(Modifier.padding(24.dp)) {
@@ -60,7 +69,11 @@ private fun ActivityScreen(viewModel: ActivityViewModel) {
         if (state.groups.isEmpty() && !state.isLoading && error == null) {
             item {
                 Text(
-                    "No transactions yet. Add one with the + button.",
+                    if (state.filter.isActive) {
+                        "No transactions match this filter."
+                    } else {
+                        "No transactions yet. Add one with the + button."
+                    },
                     Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -81,6 +94,23 @@ private fun ActivityScreen(viewModel: ActivityViewModel) {
                 }
             }
         }
+    }
+
+    if (showFilter) {
+        FilterSheet(
+            initial = state.filter,
+            accountNames = state.accountNames,
+            categoryNames = state.categoryNames,
+            onApply = { filter ->
+                viewModel.setFilter(filter)
+                showFilter = false
+            },
+            onClear = {
+                viewModel.setFilter(ActivityFilter())
+                showFilter = false
+            },
+            onDismiss = { showFilter = false },
+        )
     }
 }
 

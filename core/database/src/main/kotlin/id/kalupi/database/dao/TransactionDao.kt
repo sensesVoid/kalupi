@@ -24,8 +24,33 @@ interface TransactionDao {
     )
     suspend fun transactionsFor(categoryId: String, from: String, to: String): List<TransactionEntity>
 
-    @Query("SELECT * FROM txn WHERE :beforeDate IS NULL OR date < :beforeDate OR (date = :beforeDate AND (createdAt < :beforeCreatedAt OR (createdAt = :beforeCreatedAt AND id < :beforeId))) ORDER BY date DESC, createdAt DESC, id DESC LIMIT :limit")
-    suspend fun page(beforeDate: String?, beforeCreatedAt: String?, beforeId: String?, limit: Int): List<TransactionEntity>
+    @Query(
+        """
+        SELECT * FROM txn
+        WHERE (:beforeDate IS NULL OR date < :beforeDate OR (date = :beforeDate AND (createdAt < :beforeCreatedAt OR (createdAt = :beforeCreatedAt AND id < :beforeId))))
+        AND (:dateFrom IS NULL OR date >= :dateFrom)
+        AND (:dateTo IS NULL OR date <= :dateTo)
+        AND (:minAmountCentavos IS NULL OR amountCentavos >= :minAmountCentavos)
+        AND (:maxAmountCentavos IS NULL OR amountCentavos <= :maxAmountCentavos)
+        AND (:categoryId IS NULL OR categoryId = :categoryId)
+        AND (:accountId IS NULL OR accountId = :accountId)
+        AND (:kind IS NULL OR kind = :kind)
+        ORDER BY date DESC, createdAt DESC, id DESC LIMIT :limit
+        """,
+    )
+    suspend fun page(
+        beforeDate: String?,
+        beforeCreatedAt: String?,
+        beforeId: String?,
+        dateFrom: String? = null,
+        dateTo: String? = null,
+        minAmountCentavos: Long? = null,
+        maxAmountCentavos: Long? = null,
+        categoryId: String? = null,
+        accountId: String? = null,
+        kind: String? = null,
+        limit: Int,
+    ): List<TransactionEntity>
 
     @Query("SELECT COUNT(*) FROM txn")
     suspend fun count(): Int

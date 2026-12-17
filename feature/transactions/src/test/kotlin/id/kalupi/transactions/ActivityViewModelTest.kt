@@ -247,13 +247,32 @@ class ActivityViewModelTest {
             beforeDate: String?,
             beforeCreatedAt: String?,
             beforeId: String?,
+            dateFrom: String?,
+            dateTo: String?,
+            minAmountCentavos: Long?,
+            maxAmountCentavos: Long?,
+            categoryId: String?,
+            accountId: String?,
+            kind: String?,
             limit: Int,
         ): List<TransactionEntity> {
             if (failures > 0) {
                 failures--
                 throw IllegalStateException("boom")
             }
-            return delegate.page(beforeDate, beforeCreatedAt, beforeId, limit)
+            return delegate.page(
+                beforeDate = beforeDate,
+                beforeCreatedAt = beforeCreatedAt,
+                beforeId = beforeId,
+                dateFrom = dateFrom,
+                dateTo = dateTo,
+                minAmountCentavos = minAmountCentavos,
+                maxAmountCentavos = maxAmountCentavos,
+                categoryId = categoryId,
+                accountId = accountId,
+                kind = kind,
+                limit = limit,
+            )
         }
     }
 }

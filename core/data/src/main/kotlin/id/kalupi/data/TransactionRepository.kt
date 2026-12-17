@@ -7,6 +7,7 @@ import id.kalupi.database.dao.CategoryDao
 import id.kalupi.database.dao.TransactionDao
 import id.kalupi.model.Account
 import id.kalupi.model.AccountType
+import id.kalupi.model.Money
 import id.kalupi.model.Transaction
 import id.kalupi.model.TransactionKind
 import id.kalupi.model.SignRules
@@ -59,11 +60,28 @@ class TransactionRepository(
         )
     }
 
-    suspend fun page(cursor: TransactionCursor?, limit: Int = 50): List<Transaction> =
+    suspend fun page(
+        cursor: TransactionCursor?,
+        limit: Int = 50,
+        dateFrom: LocalDate? = null,
+        dateTo: LocalDate? = null,
+        minAmount: Money? = null,
+        maxAmount: Money? = null,
+        categoryId: String? = null,
+        accountId: String? = null,
+        kind: TransactionKind? = null,
+    ): List<Transaction> =
         transactionDao.page(
             beforeDate = cursor?.date?.toString(),
             beforeCreatedAt = cursor?.createdAt?.toString(),
             beforeId = cursor?.id,
+            dateFrom = dateFrom?.toString(),
+            dateTo = dateTo?.toString(),
+            minAmountCentavos = minAmount?.centavos,
+            maxAmountCentavos = maxAmount?.centavos,
+            categoryId = categoryId,
+            accountId = accountId,
+            kind = kind?.name,
             limit = limit,
         ).map { it.toTransaction() }
 
