@@ -1,5 +1,6 @@
 package id.kalupi.transactions
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.SignRules
-import id.kalupi.model.Transaction
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -67,12 +67,16 @@ private fun ActivityScreen(viewModel: ActivityViewModel) {
             }
         }
         state.groups.forEach { group ->
-            item(key = "day-${group.date}") { DayHeader(group) }
-            items(group.rows, key = { it.id }) { transaction -> TransactionRow(transaction) }
+            stickyHeader(key = "day-${group.date}") { DayHeader(group) }
+            items(group.rows, key = { it.transaction.id }) { row -> TransactionRow(row) }
         }
-        if (state.hasMore) {
+        if (state.hasMore && error == null) {
             item {
-                TextButton(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) {
+                TextButton(
+                    onClick = viewModel::loadMore,
+                    enabled = !state.isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(if (state.isLoading) "Loading…" else "Load more")
                 }
             }
@@ -83,7 +87,10 @@ private fun ActivityScreen(viewModel: ActivityViewModel) {
 @Composable
 private fun DayHeader(group: DayGroup) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -101,7 +108,8 @@ private fun DayHeader(group: DayGroup) {
 }
 
 @Composable
-private fun TransactionRow(transaction: Transaction) {
+private fun TransactionRow(row: ActivityRow) {
+    val transaction = row.transaction
     val signed = transaction.amount * SignRules.direction(transaction.kind)
     val magnitude = if (signed.isNegative()) -signed else signed
     Column {
@@ -112,7 +120,7 @@ private fun TransactionRow(transaction: Transaction) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(transaction.payee.ifBlank { transaction.kind.name.lowercase() })
                 Text(
-                    listOfNotNull(transaction.categoryId, transaction.accountId).joinToString(" · "),
+                    listOfNotNull(row.categoryName, row.accountName).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

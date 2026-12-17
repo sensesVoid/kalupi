@@ -67,7 +67,7 @@ class RepositoryTest {
             KalupiDatabase::class.java,
         ).allowMainThreadQueries().build()
         accountRepository = AccountRepository(db.accountDao())
-        transactionRepository = TransactionRepository(db.transactionDao(), db.accountDao())
+        transactionRepository = TransactionRepository(db.transactionDao(), db.accountDao(), db.categoryDao())
         budgetRepository = BudgetRepository(
             accountDao = db.accountDao(),
             transactionDao = db.transactionDao(),

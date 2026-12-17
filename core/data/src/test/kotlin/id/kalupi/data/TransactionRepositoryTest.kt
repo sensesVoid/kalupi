@@ -1,4 +1,4 @@
-package id.kalupi.data
+﻿package id.kalupi.data
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
@@ -8,6 +8,7 @@ import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.entity.TransactionEntity
 import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.dao.AccountDao
+import id.kalupi.database.dao.CategoryDao
 import id.kalupi.database.dao.TransactionDao
 import id.kalupi.model.Account
 import id.kalupi.model.AccountType
@@ -37,6 +38,7 @@ class TransactionRepositoryTest {
     private lateinit var repository: TransactionRepository
     private lateinit var transactionDao: TransactionDao
     private lateinit var accountDao: AccountDao
+    private lateinit var categoryDao: CategoryDao
 
     @Before
     fun setUp() {
@@ -46,12 +48,13 @@ class TransactionRepositoryTest {
         ).allowMainThreadQueries().build()
         transactionDao = db.transactionDao()
         accountDao = db.accountDao()
+        categoryDao = db.categoryDao()
         // Seed required accounts for Task 4 tests
         runBlocking {
             accountDao.insert(AccountEntity(id = "bank", name = "Bank", type = "BANK", openingBalanceCentavos = 0, debtId = null, archived = false))
             accountDao.insert(AccountEntity(id = "card", name = "Card", type = "CREDIT_LINE", openingBalanceCentavos = 0, debtId = "debt-card", archived = false))
         }
-        repository = TransactionRepository(transactionDao, accountDao)
+        repository = TransactionRepository(transactionDao, accountDao, categoryDao)
     }
 
     @After

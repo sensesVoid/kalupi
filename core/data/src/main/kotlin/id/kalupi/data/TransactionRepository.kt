@@ -3,6 +3,7 @@ package id.kalupi.data
 import id.kalupi.data.mapper.toEntity
 import id.kalupi.data.mapper.toTransaction
 import id.kalupi.database.dao.AccountDao
+import id.kalupi.database.dao.CategoryDao
 import id.kalupi.database.dao.TransactionDao
 import id.kalupi.model.Account
 import id.kalupi.model.AccountType
@@ -15,6 +16,7 @@ import java.time.LocalDate
 class TransactionRepository(
     private val transactionDao: TransactionDao,
     private val accountDao: AccountDao,
+    private val categoryDao: CategoryDao,
 ) {
 
     suspend fun add(transaction: Transaction) {
@@ -66,6 +68,13 @@ class TransactionRepository(
         ).map { it.toTransaction() }
 
     data class TransactionCursor(val date: LocalDate, val createdAt: Instant, val id: String)
+
+    // Display names for the activity rows; ids stay the stable reference.
+    suspend fun accountNames(): Map<String, String> =
+        accountDao.all().associate { it.id to it.name }
+
+    suspend fun categoryNames(): Map<String, String> =
+        categoryDao.all().associate { it.id to it.name }
 
     suspend fun transactionsFor(categoryId: String, from: LocalDate, to: LocalDate): List<Transaction> =
         transactionDao.transactionsFor(categoryId, from.toString(), to.toString()).map { it.toTransaction() }
