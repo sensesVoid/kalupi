@@ -55,6 +55,9 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM txn")
     suspend fun count(): Int
 
+    @Query("SELECT accountId FROM txn ORDER BY createdAt DESC, id DESC LIMIT 1")
+    suspend fun latestAccountId(): String?
+
     @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
     fun observeAll(): Flow<List<TransactionEntity>>
 

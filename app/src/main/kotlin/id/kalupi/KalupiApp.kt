@@ -15,7 +15,6 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -45,6 +44,7 @@ import id.kalupi.settings.SettingsRoute
 import id.kalupi.transactions.ActivityRoute
 import id.kalupi.transactions.ActivityViewModel
 import id.kalupi.transactions.AddTransactionSheet
+import id.kalupi.transactions.AddTransactionViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,7 +55,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun KalupiApp(container: AppContainer) {
     KalupiTheme {
@@ -119,9 +118,16 @@ fun KalupiApp(container: AppContainer) {
         }
 
         if (showAddSheet) {
-            ModalBottomSheet(onDismissRequest = { showAddSheet = false }) {
-                AddTransactionSheet(onDismiss = { showAddSheet = false })
+            val addViewModel = remember(container) {
+                AddTransactionViewModel(
+                    accountRepository = container.accountRepository,
+                    budgetRepository = container.budgetRepository,
+                    transactionRepository = container.transactionRepository,
+                    today = container.today,
+                    now = container.now,
+                )
             }
+            AddTransactionSheet(viewModel = addViewModel, onDismiss = { showAddSheet = false })
         }
     }
 }

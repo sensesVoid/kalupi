@@ -100,4 +100,6 @@ class TransactionRepository(
     suspend fun delete(id: String) {
         transactionDao.deleteById(id)
     }
+
+    suspend fun latestAccountId(): String? = transactionDao.latestAccountId()
 }
