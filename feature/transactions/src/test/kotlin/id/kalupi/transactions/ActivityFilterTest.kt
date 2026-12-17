@@ -6,6 +6,7 @@ import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.entity.CategoryEntity
 import id.kalupi.database.entity.TransactionEntity
+import id.kalupi.model.Money
 import id.kalupi.model.TransactionKind
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
+// Fixture crossed so each filter clause changes the result on its own:
+//   tx-expense  EXPENSE  ₱40    bank    food  2026-12-01
+//   tx-income   INCOME   ₱100   wallet  —     2026-12-02
+//   tx-transfer TRANSFER ₱60    card    —     2026-12-03
+//   tx-expense2 EXPENSE  ₱25    card    food  2026-12-02
+//   tx-income2  INCOME   ₱12.50 bank    —     2026-12-03
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ActivityFilterTest {
@@ -52,33 +59,33 @@ class ActivityFilterTest {
                     goalDate = null,
                 ),
             )
-            db.transactionDao().insert(
-                TransactionEntity(
-                    id = "tx-expense", accountId = "bank", kind = TransactionKind.EXPENSE.name,
-                    amountCentavos = 4_000, date = firstDate.toString(), categoryId = "food",
-                    transferGroupId = null, payee = "Store", note = null,
-                    createdAt = "2026-12-01T00:00:00Z",
-                ),
-            )
-            db.transactionDao().insert(
-                TransactionEntity(
-                    id = "tx-income", accountId = "wallet", kind = TransactionKind.INCOME.name,
-                    amountCentavos = 10_000, date = middleDate.toString(), categoryId = null,
-                    transferGroupId = null, payee = "Employer", note = null,
-                    createdAt = "2026-12-02T00:00:00Z",
-                ),
-            )
-            db.transactionDao().insert(
-                TransactionEntity(
-                    id = "tx-transfer", accountId = "card", kind = TransactionKind.TRANSFER_OUT.name,
-                    amountCentavos = 6_000, date = lastDate.toString(), categoryId = null,
-                    transferGroupId = "grp-1", payee = "Move", note = null,
-                    createdAt = "2026-12-03T00:00:00Z",
-                ),
-            )
+            insert("tx-expense", "bank", TransactionKind.EXPENSE, 4_000, firstDate, "food", null, "2026-12-01T00:00:00Z")
+            insert("tx-income", "wallet", TransactionKind.INCOME, 10_000, middleDate, null, null, "2026-12-02T00:00:00Z")
+            insert("tx-transfer", "card", TransactionKind.TRANSFER_OUT, 6_000, lastDate, null, "grp-1", "2026-12-03T00:00:00Z")
+            insert("tx-expense2", "card", TransactionKind.EXPENSE, 2_500, middleDate, "food", null, "2026-12-02T00:00:01Z")
+            insert("tx-income2", "bank", TransactionKind.INCOME, 1_250, lastDate, null, null, "2026-12-03T00:00:01Z")
         }
         viewModel = ActivityViewModel(
             TransactionRepository(db.transactionDao(), db.accountDao(), db.categoryDao()),
+        )
+    }
+
+    private suspend fun insert(
+        id: String,
+        accountId: String,
+        kind: TransactionKind,
+        centavos: Long,
+        date: LocalDate,
+        categoryId: String?,
+        transferGroupId: String?,
+        createdAt: String,
+    ) {
+        db.transactionDao().insert(
+            TransactionEntity(
+                id = id, accountId = accountId, kind = kind.name, amountCentavos = centavos,
+                date = date.toString(), categoryId = categoryId, transferGroupId = transferGroupId,
+                payee = "Payee", note = null, createdAt = createdAt,
+            ),
         )
     }
 
@@ -92,27 +99,48 @@ class ActivityFilterTest {
         withTimeout(15_000) { viewModel.state.first { !it.isLoading } }
             .also { assertNull(it.error, "page load failed") }
 
+    private fun ActivityUiState.rowIds(): Set<String> =
+        groups.flatMap { it.rows }.map { it.transaction.id }.toSet()
+
     @Test fun `filtering by category keeps only that category`() = runBlocking {
         viewModel.setFilter(ActivityFilter(categoryId = "food"))
         val state = awaitLoaded()
-        assertEquals(
-            setOf("food"),
-            state.groups.flatMap { it.rows }.mapNotNull { it.transaction.categoryId }.toSet(),
-        )
+        // Two of the five rows are food; a no-op filter would return all five.
+        assertEquals(setOf("tx-expense", "tx-expense2"), state.rowIds())
+        assertEquals(setOf("food"), state.groups.flatMap { it.rows }.mapNotNull { it.transaction.categoryId }.toSet())
     }
 
     @Test fun `the date range includes both edges`() = runBlocking {
         viewModel.setFilter(ActivityFilter(dateFrom = firstDate, dateTo = middleDate))
         val state = awaitLoaded()
-        assertEquals(2, state.groups.sumOf { it.rows.size })
+        assertEquals(3, state.groups.sumOf { it.rows.size })
+        assertEquals(setOf("tx-expense", "tx-income", "tx-expense2"), state.rowIds())
+    }
+
+    @Test fun `each date bound works alone and includes its edge`() = runBlocking {
+        viewModel.setFilter(ActivityFilter(dateFrom = middleDate))
+        var state = awaitLoaded()
+        assertEquals(setOf("tx-income", "tx-transfer", "tx-expense2", "tx-income2"), state.rowIds())
+
+        viewModel.setFilter(ActivityFilter(dateTo = middleDate))
+        state = awaitLoaded()
+        assertEquals(setOf("tx-expense", "tx-income", "tx-expense2"), state.rowIds())
+    }
+
+    @Test fun `amount range filters on centavos and includes both edges`() = runBlocking {
+        // ₱25 and ₱60 are on the edges; dropping either bound lets ₱100 or ₱12.50 in.
+        viewModel.setFilter(ActivityFilter(minAmount = Money.ofPesos(25), maxAmount = Money.ofPesos(60)))
+        val state = awaitLoaded()
+        assertEquals(setOf("tx-expense", "tx-transfer", "tx-expense2"), state.rowIds())
     }
 
     @Test fun `filters combine and clearing restores everything`() = runBlocking {
         viewModel.setFilter(ActivityFilter(accountId = "bank", kind = TransactionKind.EXPENSE))
         var state = awaitLoaded()
-        assertEquals(1, state.groups.sumOf { it.rows.size })
+        // bank alone has two rows and EXPENSE alone has two; only their intersection is one.
+        assertEquals(setOf("tx-expense"), state.rowIds())
         viewModel.setFilter(ActivityFilter())
         state = awaitLoaded()
-        assertEquals(3, state.groups.sumOf { it.rows.size })
+        assertEquals(5, state.groups.sumOf { it.rows.size })
     }
 }
