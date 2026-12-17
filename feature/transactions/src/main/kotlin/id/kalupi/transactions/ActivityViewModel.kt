@@ -47,6 +47,9 @@ class ActivityViewModel(
     private val _state = MutableStateFlow(ActivityUiState())
     val state: StateFlow<ActivityUiState> = _state.asStateFlow()
 
+    private val _editing = MutableStateFlow<Transaction?>(null)
+    val editing: StateFlow<Transaction?> = _editing.asStateFlow()
+
     // Pages run one at a time; generation discards a page that refresh superseded.
     private val mutex = Mutex()
     @Volatile private var generation = 0
@@ -98,6 +101,25 @@ class ActivityViewModel(
 
     fun close() {
         scope.cancel()
+    }
+
+    suspend fun delete(tx: Transaction) {
+        transactionRepository.delete(tx.id)
+        refresh()
+    }
+
+    // The exact row goes back: same id, createdAt and fields, so undo is a true restore.
+    suspend fun undoDelete(last: Transaction) {
+        transactionRepository.add(last)
+        refresh()
+    }
+
+    fun startEdit(tx: Transaction) {
+        _editing.value = tx
+    }
+
+    fun clearEditing() {
+        _editing.value = null
     }
 
     // getAndUpdate is the atomic check-and-set, so two callers cannot both start a page.

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.model.Account
+import id.kalupi.model.MoneyFormatter
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -61,115 +62,131 @@ fun AddTransactionSheet(viewModel: AddTransactionViewModel, onDismiss: () -> Uni
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Inside the sheet content so the field's focus node is attached before requestFocus.
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            Text("Add transaction", style = MaterialTheme.typography.titleLarge)
-            val amountInvalid = state.amountText.isNotBlank() && state.amount == null
-            OutlinedTextField(
-                value = state.amountText,
-                onValueChange = viewModel::setAmount,
-                label = { Text("Amount") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = amountInvalid,
-                supportingText = {
-                    if (amountInvalid) {
-                        Text("Enter a valid amount.", color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            Text(
+                if (state.isEditing) "Edit transaction" else "Add transaction",
+                style = MaterialTheme.typography.titleLarge,
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                AddAction.entries.forEachIndexed { index, action ->
-                    SegmentedButton(
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = AddAction.entries.size),
-                        onClick = { viewModel.setAction(action) },
-                        selected = state.action == action,
-                    ) {
-                        Text(action.label())
-                    }
-                }
-            }
-            if (state.action == AddAction.EXPENSE) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    state.categories.forEach { category ->
-                        FilterChip(
-                            selected = category.id == state.categoryId,
-                            onClick = {
-                                viewModel.setCategory(if (category.id == state.categoryId) null else category.id)
-                            },
-                            label = { Text(category.name) },
-                        )
-                    }
-                }
-            }
-            AccountDropdown(
-                label = "Account",
-                accounts = state.accounts,
-                selectedId = state.accountId,
-                onSelect = viewModel::setAccount,
-            )
-            if (state.action == AddAction.TRANSFER) {
-                AccountDropdown(
-                    label = "To",
-                    accounts = state.accounts,
-                    selectedId = state.toAccountId,
-                    onSelect = viewModel::setToAccount,
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = { viewModel.setDate(state.date.minusDays(1)) }) { Text("−1 day") }
+            if (state.isTransferLocked) {
                 Text(
-                    state.date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")),
-                    Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
+                    "A transfer moves money between two accounts as a pair of rows.",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(onClick = { viewModel.setDate(state.date.plusDays(1)) }) { Text("+1 day") }
-            }
-            if (state.noteVisible) {
-                OutlinedTextField(
-                    value = state.note,
-                    onValueChange = viewModel::setNote,
-                    label = { Text("Note") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                TextButton(onClick = viewModel::revealNote) { Text("＋ Note") }
-            }
-            if (saveError != null) {
                 Text(
-                    saveError.orEmpty(),
-                    color = MaterialTheme.colorScheme.error,
+                    "Delete and re-add to change a transfer",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            Button(
-                enabled = state.canSave,
-                onClick = {
-                    scope.launch {
-                        saveError = null
-                        try {
-                            viewModel.save().fold(
-                                onSuccess = { onDismiss() },
-                                onFailure = { saveError = it.message ?: it.toString() },
-                            )
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            saveError = e.message ?: e.toString()
+                TextButton(onClick = onDismiss) { Text("Close") }
+            } else {
+                // Inside the sheet content so the field's focus node is attached before requestFocus.
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                val amountInvalid = state.amountText.isNotBlank() && state.amount == null
+                OutlinedTextField(
+                    value = state.amountText,
+                    onValueChange = viewModel::setAmount,
+                    label = { Text("Amount") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = amountInvalid,
+                    supportingText = {
+                        if (amountInvalid) {
+                            Text("Enter a valid amount.", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    AddAction.entries.forEachIndexed { index, action ->
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = AddAction.entries.size),
+                            onClick = { viewModel.setAction(action) },
+                            selected = state.action == action,
+                        ) {
+                            Text(action.label())
                         }
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (state.isSaving) "Saving…" else "Save") }
+                }
+                if (state.action == AddAction.EXPENSE) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        state.categories.forEach { category ->
+                            FilterChip(
+                                selected = category.id == state.categoryId,
+                                onClick = {
+                                    viewModel.setCategory(if (category.id == state.categoryId) null else category.id)
+                                },
+                                label = { Text(category.name) },
+                            )
+                        }
+                    }
+                }
+                AccountDropdown(
+                    label = "Account",
+                    accounts = state.accounts,
+                    selectedId = state.accountId,
+                    onSelect = viewModel::setAccount,
+                )
+                if (state.action == AddAction.TRANSFER) {
+                    AccountDropdown(
+                        label = "To",
+                        accounts = state.accounts,
+                        selectedId = state.toAccountId,
+                        onSelect = viewModel::setToAccount,
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { viewModel.setDate(state.date.minusDays(1)) }) { Text("−1 day") }
+                    Text(
+                        state.date.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy")),
+                        Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = { viewModel.setDate(state.date.plusDays(1)) }) { Text("+1 day") }
+                }
+                if (state.noteVisible) {
+                    OutlinedTextField(
+                        value = state.note,
+                        onValueChange = viewModel::setNote,
+                        label = { Text("Note") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    TextButton(onClick = viewModel::revealNote) { Text("＋ Note") }
+                }
+                if (saveError != null) {
+                    Text(
+                        saveError.orEmpty(),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Button(
+                    enabled = state.canSave,
+                    onClick = {
+                        scope.launch {
+                            saveError = null
+                            try {
+                                viewModel.save().fold(
+                                    onSuccess = { onDismiss() },
+                                    onFailure = { saveError = it.message ?: it.toString() },
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                saveError = e.message ?: e.toString()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (state.isSaving) "Saving…" else "Save") }
+            }
         }
     }
 }

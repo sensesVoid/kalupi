@@ -6,6 +6,7 @@ import id.kalupi.data.TransactionRepository
 import id.kalupi.model.Account
 import id.kalupi.model.Category
 import id.kalupi.model.Money
+import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.Transaction
 import id.kalupi.model.TransactionKind
 import java.time.Instant
@@ -37,6 +38,8 @@ data class AddSheetState(
     val accounts: List<Account> = emptyList(),
     val categories: List<Category> = emptyList(),
     val isSaving: Boolean = false,
+    val isEditing: Boolean = false,
+    val isTransferLocked: Boolean = false,
 ) {
     val amount: Money?
         get() = amountText.takeIf { it.isNotBlank() }?.let { runCatching { Money.parse(it) }.getOrNull() }
@@ -44,7 +47,7 @@ data class AddSheetState(
     // R13: only EXPENSE carries a category; INCOME must save with categoryId = null.
     val canSave: Boolean
         get() {
-            if (isSaving) return false
+            if (isSaving || isTransferLocked) return false
             val parsed = amount
             if (parsed == null || parsed <= Money.ZERO || accountId == null) return false
             return when (action) {
@@ -61,10 +64,33 @@ class AddTransactionViewModel(
     private val transactionRepository: TransactionRepository,
     private val today: () -> LocalDate,
     private val now: () -> Instant,
+    private val initial: Transaction? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
-    private val _state = MutableStateFlow(AddSheetState(date = today()))
+    private val _state = MutableStateFlow(initialState(initial))
     val state: StateFlow<AddSheetState> = _state.asStateFlow()
+
+    // Knowledge-cross UI only: transfer rows open read-only (the repository refuses transfer edits).
+    private fun initialState(initial: Transaction?): AddSheetState {
+        if (initial == null) return AddSheetState(date = today())
+        val locked = initial.kind == TransactionKind.TRANSFER_OUT || initial.kind == TransactionKind.TRANSFER_IN
+        return AddSheetState(
+            action = when (initial.kind) {
+                TransactionKind.INCOME -> AddAction.INCOME
+                TransactionKind.TRANSFER_OUT, TransactionKind.TRANSFER_IN -> AddAction.TRANSFER
+                else -> AddAction.EXPENSE
+            },
+            amountText = MoneyFormatter.format(initial.amount),
+            categoryId = initial.categoryId,
+            accountId = initial.accountId,
+            toAccountId = null,
+            date = initial.date,
+            note = initial.note.orEmpty(),
+            noteVisible = initial.note != null,
+            isEditing = true,
+            isTransferLocked = locked,
+        )
+    }
 
     init {
         scope.launch {
@@ -134,6 +160,26 @@ class AddTransactionViewModel(
             val accountId = requireNotNull(current.accountId)
             val note = current.note.ifBlank { null }
             val createdAt = now()
+            val editing = initial
+            if (editing != null) {
+                // Identity is immutable on edit; kind follows the sheet's action.
+                transactionRepository.update(
+                    editing.copy(
+                        accountId = accountId,
+                        kind = when (current.action) {
+                            AddAction.EXPENSE -> TransactionKind.EXPENSE
+                            AddAction.INCOME -> TransactionKind.INCOME
+                            // Unreachable: canSave is false while a transfer row is locked.
+                            AddAction.TRANSFER -> editing.kind
+                        },
+                        amount = amount,
+                        date = current.date,
+                        categoryId = if (current.action == AddAction.EXPENSE) current.categoryId else null,
+                        note = note,
+                    ),
+                )
+                return Result.success(Unit)
+            }
             when (current.action) {
                 AddAction.EXPENSE -> transactionRepository.add(
                     Transaction(

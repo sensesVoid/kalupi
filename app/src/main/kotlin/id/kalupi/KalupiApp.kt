@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -60,6 +61,8 @@ fun KalupiApp(container: AppContainer) {
     KalupiTheme {
         val navController = rememberNavController()
         var showAddSheet by remember { mutableStateOf(false) }
+        val activityViewModel = remember { ActivityViewModel(container.transactionRepository) }
+        val editing by activityViewModel.editing.collectAsStateWithLifecycle()
         val route by navController.currentBackStackEntryAsState()
             .let { backStack -> androidx.compose.runtime.derivedStateOf { backStack.value?.destination?.route } }
         val isTab = Destination.entries.any { it.route == route }
@@ -100,8 +103,7 @@ fun KalupiApp(container: AppContainer) {
             ) {
                 composable(Destination.HOME.route) { DashboardRoute() }
                 composable(Destination.ACTIVITY.route) {
-                    val transactionRepository = container.transactionRepository
-                    ActivityRoute(viewModel = remember { ActivityViewModel(transactionRepository) })
+                    ActivityRoute(viewModel = activityViewModel)
                 }
                 composable(Destination.PLAN.route) { PlanRoute() }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
@@ -117,17 +119,24 @@ fun KalupiApp(container: AppContainer) {
             }
         }
 
-        if (showAddSheet) {
-            val addViewModel = remember(container) {
+        if (showAddSheet || editing != null) {
+            val addViewModel = remember(showAddSheet, editing) {
                 AddTransactionViewModel(
                     accountRepository = container.accountRepository,
                     budgetRepository = container.budgetRepository,
                     transactionRepository = container.transactionRepository,
                     today = container.today,
                     now = container.now,
+                    initial = editing,
                 )
             }
-            AddTransactionSheet(viewModel = addViewModel, onDismiss = { showAddSheet = false })
+            AddTransactionSheet(
+                viewModel = addViewModel,
+                onDismiss = {
+                    showAddSheet = false
+                    activityViewModel.clearEditing()
+                },
+            )
         }
     }
 }
