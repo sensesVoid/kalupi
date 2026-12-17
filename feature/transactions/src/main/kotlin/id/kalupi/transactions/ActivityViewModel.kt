@@ -46,7 +46,7 @@ class ActivityViewModel(
 
     // Pages run one at a time; generation discards a page that refresh superseded.
     private val mutex = Mutex()
-    private var generation = 0
+    @Volatile private var generation = 0
     private var loadJob: Job? = null
 
     private val rows = mutableListOf<Transaction>()
