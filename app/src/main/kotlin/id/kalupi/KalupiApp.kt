@@ -43,6 +43,7 @@ import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
 import id.kalupi.transactions.ActivityRoute
+import id.kalupi.transactions.ActivityViewModel
 import id.kalupi.transactions.AddTransactionSheet
 
 class MainActivity : ComponentActivity() {
@@ -99,7 +100,10 @@ fun KalupiApp(container: AppContainer) {
                 modifier = Modifier.padding(padding),
             ) {
                 composable(Destination.HOME.route) { DashboardRoute() }
-                composable(Destination.ACTIVITY.route) { ActivityRoute() }
+                composable(Destination.ACTIVITY.route) {
+                    val transactionRepository = container.transactionRepository
+                    ActivityRoute(viewModel = remember { ActivityViewModel(transactionRepository) })
+                }
                 composable(Destination.PLAN.route) { PlanRoute() }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
                 composable(SETTINGS_ROUTE) {

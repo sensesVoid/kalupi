@@ -24,11 +24,14 @@ interface TransactionDao {
     )
     suspend fun transactionsFor(categoryId: String, from: String, to: String): List<TransactionEntity>
 
-    @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
-    fun observeAll(): Flow<List<TransactionEntity>>
+    @Query("SELECT * FROM txn WHERE :beforeDate IS NULL OR date < :beforeDate OR (date = :beforeDate AND (createdAt < :beforeCreatedAt OR (createdAt = :beforeCreatedAt AND id < :beforeId))) ORDER BY date DESC, createdAt DESC, id DESC LIMIT :limit")
+    suspend fun page(beforeDate: String?, beforeCreatedAt: String?, beforeId: String?, limit: Int): List<TransactionEntity>
 
     @Query("SELECT COUNT(*) FROM txn")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
+    fun observeAll(): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
     suspend fun all(): List<TransactionEntity>

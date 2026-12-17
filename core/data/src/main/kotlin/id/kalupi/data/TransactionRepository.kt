@@ -9,6 +9,7 @@ import id.kalupi.model.AccountType
 import id.kalupi.model.Transaction
 import id.kalupi.model.TransactionKind
 import id.kalupi.model.SignRules
+import java.time.Instant
 import java.time.LocalDate
 
 class TransactionRepository(
@@ -56,9 +57,18 @@ class TransactionRepository(
         )
     }
 
+    suspend fun page(cursor: TransactionCursor?, limit: Int = 50): List<Transaction> =
+        transactionDao.page(
+            beforeDate = cursor?.date?.toString(),
+            beforeCreatedAt = cursor?.createdAt?.toString(),
+            beforeId = cursor?.id,
+            limit = limit,
+        ).map { it.toTransaction() }
+
+    data class TransactionCursor(val date: LocalDate, val createdAt: Instant, val id: String)
+
     suspend fun transactionsFor(categoryId: String, from: LocalDate, to: LocalDate): List<Transaction> =
-        transactionDao.transactionsFor(categoryId, from.toString(), to.toString())
-            .map { it.toTransaction() }
+        transactionDao.transactionsFor(categoryId, from.toString(), to.toString()).map { it.toTransaction() }
 
     suspend fun delete(id: String) {
         transactionDao.deleteById(id)

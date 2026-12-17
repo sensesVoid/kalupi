@@ -18,4 +18,5 @@ dependencies {
     testImplementation(libs.junit.platform.launcher)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(projects.core.database)
 }
