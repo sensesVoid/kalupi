@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -35,6 +36,7 @@ data class AddSheetState(
     val noteVisible: Boolean = false,
     val accounts: List<Account> = emptyList(),
     val categories: List<Category> = emptyList(),
+    val isSaving: Boolean = false,
 ) {
     val amount: Money?
         get() = amountText.takeIf { it.isNotBlank() }?.let { runCatching { Money.parse(it) }.getOrNull() }
@@ -42,6 +44,7 @@ data class AddSheetState(
     // R13: only EXPENSE carries a category; INCOME must save with categoryId = null.
     val canSave: Boolean
         get() {
+            if (isSaving) return false
             val parsed = amount
             if (parsed == null || parsed <= Money.ZERO || accountId == null) return false
             return when (action) {
@@ -118,72 +121,82 @@ class AddTransactionViewModel(
 
     // Repository exceptions are not caught: the sheet surfaces them, a bad pairing stays loud.
     suspend fun save(): Result<Unit> {
-        val current = _state.value
+        // getAndUpdate is the atomic claim: a second tap while a save is in flight cannot insert.
+        val current = _state.getAndUpdate { state ->
+            if (!state.canSave || state.isSaving) state else state.copy(isSaving = true)
+        }
+        if (current.isSaving) {
+            return Result.failure(IllegalStateException("A save is already in progress"))
+        }
         require(current.canSave) { "Cannot save transaction yet" }
-        val amount = requireNotNull(current.amount)
-        val accountId = requireNotNull(current.accountId)
-        val note = current.note.ifBlank { null }
-        val createdAt = now()
-        when (current.action) {
-            AddAction.EXPENSE -> transactionRepository.add(
-                Transaction(
-                    id = UUID.randomUUID().toString(),
-                    accountId = accountId,
-                    kind = TransactionKind.EXPENSE,
-                    amount = amount,
-                    date = current.date,
-                    categoryId = current.categoryId,
-                    transferGroupId = null,
-                    payee = "",
-                    note = note,
-                    createdAt = createdAt,
-                ),
-            )
-            AddAction.INCOME -> transactionRepository.add(
-                Transaction(
-                    id = UUID.randomUUID().toString(),
-                    accountId = accountId,
-                    kind = TransactionKind.INCOME,
-                    amount = amount,
-                    date = current.date,
-                    categoryId = null,
-                    transferGroupId = null,
-                    payee = "",
-                    note = note,
-                    createdAt = createdAt,
-                ),
-            )
-            AddAction.TRANSFER -> {
-                val toAccountId = requireNotNull(current.toAccountId)
-                val groupId = UUID.randomUUID().toString()
-                transactionRepository.addTransfer(
+        try {
+            val amount = requireNotNull(current.amount)
+            val accountId = requireNotNull(current.accountId)
+            val note = current.note.ifBlank { null }
+            val createdAt = now()
+            when (current.action) {
+                AddAction.EXPENSE -> transactionRepository.add(
                     Transaction(
                         id = UUID.randomUUID().toString(),
                         accountId = accountId,
-                        kind = TransactionKind.TRANSFER_OUT,
+                        kind = TransactionKind.EXPENSE,
                         amount = amount,
                         date = current.date,
-                        categoryId = null,
-                        transferGroupId = groupId,
-                        payee = "",
-                        note = note,
-                        createdAt = createdAt,
-                    ),
-                    Transaction(
-                        id = UUID.randomUUID().toString(),
-                        accountId = toAccountId,
-                        kind = TransactionKind.TRANSFER_IN,
-                        amount = amount,
-                        date = current.date,
-                        categoryId = null,
-                        transferGroupId = groupId,
+                        categoryId = current.categoryId,
+                        transferGroupId = null,
                         payee = "",
                         note = note,
                         createdAt = createdAt,
                     ),
                 )
+                AddAction.INCOME -> transactionRepository.add(
+                    Transaction(
+                        id = UUID.randomUUID().toString(),
+                        accountId = accountId,
+                        kind = TransactionKind.INCOME,
+                        amount = amount,
+                        date = current.date,
+                        categoryId = null,
+                        transferGroupId = null,
+                        payee = "",
+                        note = note,
+                        createdAt = createdAt,
+                    ),
+                )
+                AddAction.TRANSFER -> {
+                    val toAccountId = requireNotNull(current.toAccountId)
+                    val groupId = UUID.randomUUID().toString()
+                    transactionRepository.addTransfer(
+                        Transaction(
+                            id = UUID.randomUUID().toString(),
+                            accountId = accountId,
+                            kind = TransactionKind.TRANSFER_OUT,
+                            amount = amount,
+                            date = current.date,
+                            categoryId = null,
+                            transferGroupId = groupId,
+                            payee = "",
+                            note = note,
+                            createdAt = createdAt,
+                        ),
+                        Transaction(
+                            id = UUID.randomUUID().toString(),
+                            accountId = toAccountId,
+                            kind = TransactionKind.TRANSFER_IN,
+                            amount = amount,
+                            date = current.date,
+                            categoryId = null,
+                            transferGroupId = groupId,
+                            payee = "",
+                            note = note,
+                            createdAt = createdAt,
+                        ),
+                    )
+                }
             }
+            return Result.success(Unit)
+        } finally {
+            _state.update { it.copy(isSaving = false) }
         }
-        return Result.success(Unit)
     }
 }

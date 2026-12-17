@@ -54,13 +54,15 @@ fun AddTransactionSheet(viewModel: AddTransactionViewModel, onDismiss: () -> Uni
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     var saveError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    // Dismissing mid-save would cancel the write with the sheet's scope; block it while saving.
+    ModalBottomSheet(onDismissRequest = { if (!state.isSaving) onDismiss() }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Inside the sheet content so the field's focus node is attached before requestFocus.
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
             Text("Add transaction", style = MaterialTheme.typography.titleLarge)
             val amountInvalid = state.amountText.isNotBlank() && state.amount == null
             OutlinedTextField(
@@ -167,7 +169,7 @@ fun AddTransactionSheet(viewModel: AddTransactionViewModel, onDismiss: () -> Uni
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save") }
+            ) { Text(if (state.isSaving) "Saving…" else "Save") }
         }
     }
 }
