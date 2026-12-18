@@ -7,16 +7,25 @@ import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
-import java.security.SecureRandom
 
 private const val PREFS_NAME = "kalupi_secrets"
 private const val KEY_ALIAS = "kalupi_secrets_key"
 private const val IV_LENGTH = 12
-private const val TAG_BIT_LENGTH = 128
+private const val TAG = 128
+
+object KeystoreKey {
+    fun getOrCreate(): Key {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (keyStore.containsAlias(KEY_ALIAS)) {
+            return (keyStore.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry).secretKey
+        }
+        throw IllegalStateException("Keystore key $KEY_ALIAS not found")
+    }
+}
 
 class SecretStore(
     context: Context,
-    keyProvider: () -> Key
+    keyProvider: () -> Key = { KeystoreKey.getOrCreate() }
 ) {
     private val _keyProvider: () -> Key = keyProvider
     private val ctx: Context = context
@@ -49,34 +58,20 @@ class SecretStore(
 
     private fun generateIV(): ByteArray {
         val iv = ByteArray(IV_LENGTH)
-        SecureRandom().nextBytes(iv)
+        java.security.SecureRandom().nextBytes(iv)
         return iv
-    }
-
-    private fun generateKey(): Key {
-        // Try Keystore first, fall back to generated key
-        try {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            if (keyStore.containsAlias(KEY_ALIAS)) {
-                return (keyStore.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry).secretKey
-            }
-        } catch (e: Exception) {
-            // Keystore not available, fall back to generated key
-        }
-        // Fallback: generate a simple AES key
-        return SecretKeySpec(ByteArray(16) { (it * 256).toByte() }, "AES")
     }
 
     private fun encrypt(plaintext: String, key: Key, iv: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG, iv))
         return cipher.doFinal(plaintext.toByteArray())
     }
 
     private fun decrypt(ciphertext: ByteArray, key: Key, iv: ByteArray): String? {
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG, iv))
             return String(cipher.doFinal(ciphertext))
         } catch (e: Exception) {
             return null
