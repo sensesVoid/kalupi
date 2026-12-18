@@ -44,13 +44,13 @@ import id.kalupi.model.PaySchedule
 import kotlinx.coroutines.launch
 
 @Composable
-fun PlanRoute(viewModel: PlanViewModel, schedule: PaySchedule?) {
+fun PlanRoute(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenDebts: () -> Unit = {}) {
     DisposableEffect(viewModel) { onDispose { viewModel.close() } }
-    PlanScreen(viewModel, schedule)
+    PlanScreen(viewModel, schedule, onOpenDebts)
 }
 
 @Composable
-private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?) {
+private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenDebts: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var assignTarget by remember { mutableStateOf<EnvelopeRow?>(null) }
@@ -72,6 +72,7 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?) {
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = onOpenDebts) { Text("Debts") }
             TextButton(
                 onClick = {
                     closeError = null
