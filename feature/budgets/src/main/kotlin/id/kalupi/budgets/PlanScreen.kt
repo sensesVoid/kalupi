@@ -58,6 +58,7 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?) {
     var coverTarget by remember { mutableStateOf<EnvelopeRow?>(null) }
     var showCloseConfirm by remember { mutableStateOf(false) }
     var closeError by remember { mutableStateOf<String?>(null) }
+    var closeBusy by remember { mutableStateOf(false) }
     val allRows = state.groups.flatMap { it.rows }
     LaunchedEffect(schedule) { schedule?.let(viewModel::ensurePeriod) }
 
@@ -164,16 +165,21 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?) {
             },
             confirmButton = {
                 TextButton(
-                    enabled = schedule != null,
+                    enabled = schedule != null && !closeBusy,
                     onClick = {
                         val currentSchedule = schedule ?: return@TextButton
+                        closeBusy = true
                         scope.launch {
-                            viewModel.closePeriod(currentSchedule)
-                                .onFailure { closeError = it.message ?: "Could not close period" }
-                                .onSuccess {
-                                    showCloseConfirm = false
-                                    closeError = null
-                                }
+                            try {
+                                viewModel.closePeriod(currentSchedule)
+                                    .onFailure { closeError = it.message ?: "Could not close period" }
+                                    .onSuccess {
+                                        showCloseConfirm = false
+                                        closeError = null
+                                    }
+                            } finally {
+                                closeBusy = false
+                            }
                         }
                     },
                 ) { Text("Close period") }
@@ -268,6 +274,7 @@ private fun AssignDialog(row: EnvelopeRow, viewModel: PlanViewModel, onDismiss: 
     val scope = rememberCoroutineScope()
     var text by remember(row.category.id) { mutableStateOf("") }
     var error by remember(row.category.id) { mutableStateOf<String?>(null) }
+    var busy by remember(row.category.id) { mutableStateOf(false) }
     val amount = runCatching { Money.parse(text) }.getOrNull()
 
     AlertDialog(
@@ -294,13 +301,18 @@ private fun AssignDialog(row: EnvelopeRow, viewModel: PlanViewModel, onDismiss: 
         },
         confirmButton = {
             TextButton(
-                enabled = amount != null,
+                enabled = amount != null && !busy,
                 onClick = {
                     val parsed = amount ?: return@TextButton
+                    busy = true
                     scope.launch {
-                        viewModel.assign(row.category.id, parsed)
-                            .onFailure { error = it.message ?: "Could not assign" }
-                            .onSuccess { onDismiss() }
+                        try {
+                            viewModel.assign(row.category.id, parsed)
+                                .onFailure { error = it.message ?: "Could not assign" }
+                                .onSuccess { onDismiss() }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
             ) { Text("Apply") }
@@ -351,6 +363,7 @@ private fun MoveMoneyDialog(
     var targetId by remember(row.category.id) { mutableStateOf(others.firstOrNull()?.category?.id) }
     var text by remember(row.category.id) { mutableStateOf("") }
     var error by remember(row.category.id) { mutableStateOf<String?>(null) }
+    var busy by remember(row.category.id) { mutableStateOf(false) }
     val amount = runCatching { Money.parse(text) }.getOrNull()
 
     AlertDialog(
@@ -383,14 +396,19 @@ private fun MoveMoneyDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = amount != null && targetId != null,
+                enabled = amount != null && targetId != null && !busy,
                 onClick = {
                     val parsed = amount ?: return@TextButton
                     val target = targetId ?: return@TextButton
+                    busy = true
                     scope.launch {
-                        viewModel.move(row.category.id, target, parsed)
-                            .onFailure { error = it.message ?: "Could not move money" }
-                            .onSuccess { onDismiss() }
+                        try {
+                            viewModel.move(row.category.id, target, parsed)
+                                .onFailure { error = it.message ?: "Could not move money" }
+                                .onSuccess { onDismiss() }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
             ) { Text("Apply") }
@@ -409,6 +427,7 @@ private fun CoverOverspendDialog(
     val scope = rememberCoroutineScope()
     var sourceId by remember(row.category.id) { mutableStateOf(others.firstOrNull()?.category?.id) }
     var error by remember(row.category.id) { mutableStateOf<String?>(null) }
+    var busy by remember(row.category.id) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -437,13 +456,18 @@ private fun CoverOverspendDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = sourceId != null,
+                enabled = sourceId != null && !busy,
                 onClick = {
                     val source = sourceId ?: return@TextButton
+                    busy = true
                     scope.launch {
-                        viewModel.resolveOverspend(row.category.id, source)
-                            .onFailure { error = it.message ?: "Could not cover overspend" }
-                            .onSuccess { onDismiss() }
+                        try {
+                            viewModel.resolveOverspend(row.category.id, source)
+                                .onFailure { error = it.message ?: "Could not cover overspend" }
+                                .onSuccess { onDismiss() }
+                        } finally {
+                            busy = false
+                        }
                     }
                 },
             ) { Text("Apply") }
