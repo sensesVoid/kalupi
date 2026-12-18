@@ -30,6 +30,7 @@ include(
     ":app",
     ":feature:dashboard",
     ":feature:debts",
+    ":feature:goals",
     ":feature:transactions",
     ":feature:budgets",
     ":feature:settings",

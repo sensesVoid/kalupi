@@ -39,8 +39,11 @@ import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
+import id.kalupi.navigation.GOALS_ROUTE
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
+import id.kalupi.goals.GoalsRoute
+import id.kalupi.goals.GoalsViewModel
 import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ScheduleViewModel
@@ -139,6 +142,7 @@ fun KalupiApp(container: AppContainer) {
                         planViewModel,
                         schedule = schedules.maxByOrNull { it.effectiveFrom },
                         onOpenDebts = { navController.navigate(DEBTS_ROUTE) },
+                        onOpenGoals = { navController.navigate(GOALS_ROUTE) },
                     )
                 }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
@@ -157,6 +161,15 @@ fun KalupiApp(container: AppContainer) {
                     }
                     DebtsRoute(
                         viewModel = debtsViewModel,
+                        onOpenPlan = { navController.popBackStack() },
+                    )
+                }
+                composable(GOALS_ROUTE) {
+                    val goalsViewModel = remember {
+                        GoalsViewModel(container.budgetRepository, container.periodRepository, isIrregular = false)
+                    }
+                    GoalsRoute(
+                        viewModel = goalsViewModel,
                         onOpenPlan = { navController.popBackStack() },
                     )
                 }

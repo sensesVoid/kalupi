@@ -12,3 +12,4 @@ fun selectedDestination(route: String?): Destination = Destination.forRoute(rout
 
 const val SETTINGS_ROUTE: String = "settings"
 const val DEBTS_ROUTE: String = "debts"
+const val GOALS_ROUTE: String = "goals"
