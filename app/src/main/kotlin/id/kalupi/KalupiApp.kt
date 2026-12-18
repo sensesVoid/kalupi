@@ -110,7 +110,12 @@ fun KalupiApp(container: AppContainer) {
                     val schedules by container.budgetRepository.observeSchedules()
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val planViewModel = remember {
-                        PlanViewModel(container.periodRepository, container.budgetRepository, container.today)
+                        PlanViewModel(
+                            container.periodRepository,
+                            container.budgetRepository,
+                            container.today,
+                            now = container.now,
+                        )
                     }
                     PlanRoute(planViewModel, schedule = schedules.firstOrNull())
                 }
