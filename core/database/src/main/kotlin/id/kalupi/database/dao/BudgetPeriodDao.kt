@@ -15,7 +15,7 @@ interface BudgetPeriodDao {
     @Query("SELECT * FROM budget_period ORDER BY start DESC LIMIT 1")
     suspend fun latest(): BudgetPeriodEntity?
 
-    @Query("SELECT * FROM budget_period ORDER BY start DESC")
+    @Query("SELECT * FROM budget_period ORDER BY start DESC LIMIT 1")
     fun observeLatest(): Flow<BudgetPeriodEntity?>
 
     @Query("UPDATE budget_period SET closedAt = :closedAt WHERE id = :id")
