@@ -48,8 +48,7 @@ private fun ImportScreen(viewModel: ImportViewModel, onBack: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         try {
             val text = context.contentResolver.openInputStream(uri)
-                ?.bufferedReader()
-                ?.use { it.readText() }
+                ?.use { stream -> stream.bufferedReader().readText() }
                 ?: error("the file could not be read")
             fileError = null
             viewModel.loadCsv(text)
