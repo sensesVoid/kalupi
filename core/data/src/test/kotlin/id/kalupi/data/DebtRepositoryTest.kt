@@ -33,7 +33,12 @@ class DebtRepositoryTest {
             RuntimeEnvironment.getApplication(),
             KalupiDatabase::class.java,
         ).allowMainThreadQueries().build()
-        repository = DebtRepository(db.debtDao(), db.debtPaymentDao())
+        repository = DebtRepository(
+            db.debtDao(),
+            db.debtPaymentDao(),
+            TransactionRepository(db.transactionDao(), db.accountDao(), db.categoryDao()),
+            db,
+        )
     }
 
     @After

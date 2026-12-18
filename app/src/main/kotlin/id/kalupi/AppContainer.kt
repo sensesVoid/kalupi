@@ -25,7 +25,12 @@ class AppContainer(context: Context) {
         allocationDao = database.allocationDao(),
         payScheduleDao = database.payScheduleDao(),
     )
-    val debtRepository = DebtRepository(database.debtDao(), database.debtPaymentDao())
+    val debtRepository = DebtRepository(
+        database.debtDao(),
+        database.debtPaymentDao(),
+        transactionRepository,
+        database,
+    )
     val today: () -> LocalDate = { LocalDate.now() }
     val now: () -> Instant = { Instant.now() }
 }

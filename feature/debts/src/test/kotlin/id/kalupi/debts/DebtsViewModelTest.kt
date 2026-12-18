@@ -1,8 +1,9 @@
-package id.kalupi.debts
+﻿package id.kalupi.debts
 
 import androidx.room.Room
 import id.kalupi.data.AccountRepository
 import id.kalupi.data.DebtRepository
+import id.kalupi.data.TransactionRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.entity.AccountEntity
 import id.kalupi.domain.debt.DebtProjector
@@ -36,7 +37,12 @@ class DebtsViewModelTest {
         db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KalupiDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        debtRepository = DebtRepository(db.debtDao(), db.debtPaymentDao())
+        debtRepository = DebtRepository(
+            db.debtDao(),
+            db.debtPaymentDao(),
+            TransactionRepository(db.transactionDao(), db.accountDao(), db.categoryDao()),
+            db,
+        )
         viewModel = DebtsViewModel(debtRepository, AccountRepository(db.accountDao()))
     }
 
@@ -73,7 +79,7 @@ class DebtsViewModelTest {
     @Test fun `terms give the card a projection`() = runBlocking {
         card()
         debtRepository.add(terms())
-        val state = await { it.creditLines.single().projection != null }
+        val state = await { it.creditLines.singleOrNull()?.projection != null }
         val row = state.creditLines.single()
         assertFalse(row.needsTerms)
         assertNotNull(row.projection)
@@ -98,7 +104,7 @@ class DebtsViewModelTest {
         // A credit line that owes has a NEGATIVE signed balance.
         card(opening = Money.ofPesos(-500))
         debtRepository.add(terms())
-        val state = await { it.creditLines.single().projection != null }
+        val state = await { it.creditLines.singleOrNull()?.projection != null }
         val row = state.creditLines.single()
         assertEquals(Money.ofPesos(-500), row.balance)
         assertNotNull(row.projection)
@@ -108,7 +114,7 @@ class DebtsViewModelTest {
         card()
         // ₱500 at 12% accrues ₱5 of interest a month; ₱1 never covers it.
         debtRepository.add(terms(rate = 1200, minimum = Money.ofPesos(1)))
-        val state = await { it.creditLines.single().projection != null }
+        val state = await { it.creditLines.singleOrNull()?.projection != null }
         assertEquals(DebtProjector.UNPAYABLE, state.creditLines.single().projection!!.monthsToClear)
     }
 }
