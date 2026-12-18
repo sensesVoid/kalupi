@@ -11,7 +11,7 @@
 
 ## 1. What Phase 1 is
 
-Kalupi is a personal finance app for Filipinos built on a zero-based envelope budget with real ledger accounts. Phase 1 is a dogfooding build: one user — the author — using it daily for three months, on a sideloaded APK, with no network dependency, no monetization, and no Play Store presence.
+Kalupi is a personal finance app for Filipinos built on a zero-based envelope budget with real ledger accounts. Phase 1 is a dogfooding build: one user - the author - using it daily for three months, on a sideloaded APK, with network features opt-in (AI via BYOK, market prices), no monetization, and no Play Store presence.
 
 Success is narrow and testable: **you stop using notes or a spreadsheet to track money.** If you still need the old system after three months, Phase 1 failed regardless of how much of it works.
 
@@ -24,7 +24,7 @@ Success is narrow and testable: **you stop using notes or a spreadsheet to track
 
 ## 3. Non-goals
 
-Real users other than the author. Market data, AI, or any network traffic. Multi-device or sharing. Filipino-language localization. Investment advice.
+Real users other than the author. Multi-device or sharing. Filipino-language localization. Investment advice.
 
 ## 4. Anti-goals
 
@@ -40,7 +40,7 @@ Real users other than the author. Market data, AI, or any network traffic. Multi
 |---|---|
 | Android only, sideloaded | No Play policy, no target-API deadline, no Billing, no review latency |
 | No backend | All computation on device; backup is a file the user owns |
-| No network in Phase 1 | No `INTERNET` permission in the manifest |
+| Network only for opted-in features | `INTERNET` permission; AI (BYOK) and market prices are opt-in in settings, and the app stays fully usable offline |
 | Solo builder, evenings | ~9.5 weeks; the sequence must produce something usable early |
 | Room + pure-Kotlin domain | `core:domain` has no `android.*` imports; enforced by the build |
 | Money is `Long` centavos | No `Double`/`Float` in any money path; enforced by Detekt |
@@ -60,7 +60,7 @@ Real users other than the author. Market data, AI, or any network traffic. Multi
 | 7 | Monetization | None. No entitlement layer |
 | 8 | Platform | Android only, Room, pure-Kotlin domain and data |
 | 9 | Module layout | Full PRD tree; build-logic first; only populated modules in `settings.gradle.kts` |
-| 10 | Network | Static JSON price feed in Phase 3; nothing in Phase 1 |
+| 10 | Network | AI via BYOK and market prices, opt-in; owner decision 2026-12-19 |
 | 11 | Charts | Hand-rolled Compose Canvas in `core:chart` |
 | 12 | Backup | Encrypted SAF archive, manual trigger, atomic restore |
 | 13 | Scale target | Design and test for 100k transactions |
@@ -427,7 +427,7 @@ No fabricated results. A milestone is complete when its tests pass and a human h
 
 ## 17. Deferred, explicitly
 
-Market Watch (schema reserved only), AI and BYOK, investment readiness, sync, snowball/avalanche, multi-currency, Filipino localization, dark mode, tablet layouts, recurring auto-posting, CSV export beyond the backup archive, Play compliance, monetization, split transactions, off-budget accounts, debt-to-debt conversion, budgeting future periods.
+Market Watch UI beyond the reserved schema, investment readiness, sync, snowball/avalanche, multi-currency, Filipino localization, dark mode, tablet layouts, recurring auto-posting, CSV export beyond the backup archive, Play compliance, monetization, split transactions, off-budget accounts, debt-to-debt conversion, budgeting future periods.
 
 ## 18. To verify before implementation
 
