@@ -56,6 +56,8 @@ class DebtRepository(
         require(fromAccountId != cardAccountId) { "fromAccountId and cardAccountId must differ" }
         require(debtDao.byId(debtId) != null) { "debt $debtId does not exist" }
         require(amount > Money.ZERO) { "amount must be positive" }
+        // Fail before any write, not only when DebtPayment is constructed mid-transaction.
+        require(principal + interest == amount) { "principal plus interest must equal the amount" }
 
         return database.withTransaction {
             // Generate a shared transfer group ID
@@ -126,6 +128,8 @@ class DebtRepository(
         now: Instant,
     ): DebtPayment {
         require(amount > Money.ZERO) { "amount must be positive" }
+        // Fail before any write, not only when DebtPayment is constructed mid-transaction.
+        require(principal + interest == amount) { "principal plus interest must equal the amount" }
 
         return database.withTransaction {
             // Create EXPENSE transaction on the asset account with DEBT_SERVICE category
