@@ -41,9 +41,10 @@ fun DashboardRoute(
     accounts: List<Account> = emptyList(),
     balances: Map<String, Money> = emptyMap(),
     onOpenSettings: () -> Unit = {},
+    onOpenPlan: () -> Unit = {},
 ) {
     DisposableEffect(viewModel) { onDispose { viewModel.close() } }
-    HomeScreen(viewModel, accounts, balances, onOpenSettings)
+    HomeScreen(viewModel, accounts, balances, onOpenSettings, onOpenPlan)
 }
 
 @Composable
@@ -52,6 +53,7 @@ private fun HomeScreen(
     accounts: List<Account>,
     balances: Map<String, Money>,
     onOpenSettings: () -> Unit,
+    onOpenPlan: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cashTotal = accounts
@@ -88,7 +90,7 @@ private fun HomeScreen(
                 )
             }
         }
-        state.banner?.let { HomeBanner(state) }
+        state.banner?.let { HomeBanner(state, onAssign = onOpenPlan) }
         state.obligations.forEach { obligation -> ObligationRow(obligation) }
         Spacer(Modifier.weight(1f))
         state.teaser?.let { teaser ->
@@ -145,26 +147,42 @@ private fun HeroCard(state: HomeUiState) {
 }
 
 @Composable
-private fun HomeBanner(state: HomeUiState) {
+private fun HomeBanner(state: HomeUiState, onAssign: () -> Unit) {
     val banner = state.banner ?: return
+    val isToAssign = state.state == HomeState.NORMAL
     Card(
         shape = RoundedCornerShape(KalupiTokens.CardRadius),
-        colors = CardDefaults.cardColors(containerColor = KalupiTokens.Amber.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isToAssign) {
+                KalupiTokens.Amber.copy(alpha = 0.35f)
+            } else {
+                MaterialTheme.colorScheme.errorContainer
+            },
+        ),
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val textColor = if (state.state == HomeState.OVER_ASSIGNED) {
-                MaterialTheme.colorScheme.error
-            } else {
+            val textColor = if (isToAssign) {
                 MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onErrorContainer
             }
             Text(banner, color = textColor, modifier = Modifier.weight(1f))
             state.bannerAction?.let { action ->
-                // shortcut: banner actions have no destination yet, they arrive with the payoff flows.
-                TextButton(onClick = {}) { Text(action) }
+                if (isToAssign) {
+                    TextButton(onClick = onAssign) { Text(action) }
+                } else {
+                    // shortcut: no payoff or unassign flow exists yet, so the action is text, not a dead button.
+                    Text(
+                        action,
+                        color = textColor,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
             }
         }
     }

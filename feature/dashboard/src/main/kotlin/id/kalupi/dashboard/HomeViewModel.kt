@@ -108,7 +108,7 @@ class HomeViewModel(
                 } else {
                     "To assign " + MoneyFormatter.format(home.readyToAssign)
                 },
-                bannerAction = null,
+                bannerAction = if (home.readyToAssign.isZero()) null else "Assign",
                 obligations = obligations,
                 teaser = teaser,
             )

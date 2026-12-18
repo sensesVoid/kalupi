@@ -114,6 +114,7 @@ fun KalupiApp(container: AppContainer) {
                         accounts = accounts,
                         balances = balances,
                         onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                        onOpenPlan = { navController.navigate(Destination.PLAN.route) },
                     )
                 }
                 composable(Destination.ACTIVITY.route) {
