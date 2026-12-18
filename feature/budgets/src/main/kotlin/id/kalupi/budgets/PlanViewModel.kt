@@ -9,6 +9,7 @@ import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.PaySchedule
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,11 +62,16 @@ class PlanViewModel(
     suspend fun assign(categoryId: String, amount: Money): Result<Unit> {
         val period = state.value.openPeriod
             ?: return Result.failure(IllegalStateException("no open period"))
-        return runCatching {
+        return try {
             budgetRepository.addAllocation(
                 Allocation(categoryId, period.id, amount),
                 openPeriodId = period.id,
             )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
