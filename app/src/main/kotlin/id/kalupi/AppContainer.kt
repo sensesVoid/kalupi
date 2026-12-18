@@ -1,6 +1,7 @@
 package id.kalupi
 
 import android.content.Context
+import id.kalupi.data.ImportRepository
 import id.kalupi.data.AccountRepository
 import id.kalupi.data.BudgetRepository
 import id.kalupi.data.DebtRepository
@@ -31,6 +32,7 @@ class AppContainer(context: Context) {
         transactionRepository,
         database,
     )
+    val importRepository = ImportRepository(database)
     val today: () -> LocalDate = { LocalDate.now() }
     val now: () -> Instant = { Instant.now() }
 }
