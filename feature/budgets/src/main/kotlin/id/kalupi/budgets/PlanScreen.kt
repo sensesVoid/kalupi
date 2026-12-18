@@ -72,8 +72,6 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenD
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onOpenGoals) { Text("Goals") }
-            TextButton(onClick = onOpenDebts) { Text("Debts") }
             TextButton(
                 onClick = {
                     closeError = null
@@ -82,8 +80,13 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenD
                 enabled = schedule != null,
             ) { Text("Close period") }
         }
-
         LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Row(Modifier.padding(horizontal = 8.dp)) {
+                    TextButton(onClick = onOpenGoals) { Text("Goals") }
+                    TextButton(onClick = onOpenDebts) { Text("Debts") }
+                }
+            }
             if (state.groups.isEmpty()) {
                 item {
                     Text(
