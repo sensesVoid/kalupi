@@ -131,6 +131,8 @@ class PlanViewModelTest {
         }
         assertEquals(before - Money.ofPesos(300), after.readyToAssign)
         assertEquals(Money.ofPesos(300), after.groups.single().rows.single().available)
+        // The progress denominator must be the real allocation, not a constant.
+        assertEquals(Money.ofPesos(300), after.groups.single().rows.single().assigned)
     }
 
     @Test fun `over assigning is allowed and drives ready to assign negative`() = runBlocking {
