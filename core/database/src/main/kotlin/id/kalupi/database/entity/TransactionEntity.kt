@@ -23,6 +23,7 @@ data class TransactionEntity(
     val payee: String,
     val note: String?,
     val createdAt: String,
+    val importBatchId: String? = null,
 ) {
     // shortcut: Room 2.6.1 cannot emit CHECK(amountCentavos > 0), so this init is the boundary;
     // move it into the schema if Room gains CHECK support.

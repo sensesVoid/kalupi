@@ -34,7 +34,7 @@ import id.kalupi.database.entity.TransactionEntity
         DebtEntity::class,
         DebtPaymentEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class KalupiDatabase : RoomDatabase() {
@@ -63,5 +63,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `debt` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `isCreditLine` INTEGER NOT NULL, `openingBalanceCentavos` INTEGER, `annualRate` INTEGER, `termPeriods` INTEGER, `fixedPaymentCentavos` INTEGER, `minimumPaymentCentavos` INTEGER, `dueDay` INTEGER, PRIMARY KEY(`id`))")
         db.execSQL("CREATE TABLE IF NOT EXISTS `debt_payment` (`id` TEXT NOT NULL, `debtId` TEXT NOT NULL, `amountCentavos` INTEGER NOT NULL, `principalCentavos` INTEGER NOT NULL, `interestCentavos` INTEGER NOT NULL, `date` TEXT NOT NULL, `transactionId` TEXT NOT NULL, PRIMARY KEY(`id`))")
         db.execSQL("CREATE INDEX IF NOT EXISTS `idx_debt_payment_debtId` ON `debt_payment` (`debtId`)")
+    }
+}
+
+// v2 -> v3 adds the importBatchId column to the txn table.
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE txn ADD COLUMN importBatchId TEXT")
     }
 }

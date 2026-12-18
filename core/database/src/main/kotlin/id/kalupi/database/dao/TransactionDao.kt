@@ -70,6 +70,12 @@ interface TransactionDao {
     @Query("DELETE FROM txn WHERE id = :id")
     suspend fun deleteById(id: String)
 
+    @Query("SELECT * FROM txn WHERE importBatchId = :batchId ORDER BY date, createdAt, id")
+    suspend fun byImportBatch(batchId: String): List<TransactionEntity>
+
+    @Query("DELETE FROM txn WHERE importBatchId = :batchId")
+    suspend fun deleteByImportBatch(batchId: String): Int
+
     @Query("UPDATE txn SET accountId = :accountId, kind = :kind, amountCentavos = :amountCentavos, date = :txDate, categoryId = :categoryId, transferGroupId = :transferGroupId, payee = :payee, note = :note, createdAt = :createdAt WHERE id = :id")
     suspend fun update(
         id: String,
