@@ -89,15 +89,11 @@ class SecretStoreTest {
     @Test
     fun `tampered ciphertext returns null`() {
         store.put("tampered-key", "original-value")
-        // Tamper with the stored Base64 by replacing the first char
+        // Tamper with the stored Base64 by removing last char
         val prefs = testContext.getSharedPreferences("kalupi_secrets", android.content.Context.MODE_PRIVATE)
         val original = prefs.getString("tampered-key", "")
         val tampered = if (original != null) {
-            (if (original.first().isUpperCase()) {
-                original.first().toLowerCase()
-            } else {
-                original.first().toUpperCase()
-            }) + original.drop(1)
+            original.take(original.length - 1)
         } else {
             original
         }

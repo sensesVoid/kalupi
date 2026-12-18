@@ -10,7 +10,6 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 private const val PREFS_NAME = "kalupi_secrets"
-private const val KEY_ALIAS = "kalupi_secrets_key"
 private const val IV_LENGTH = 12
 private const val TAG = 128
 
