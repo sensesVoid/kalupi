@@ -1,6 +1,5 @@
-package id.kalupi.data
+﻿package id.kalupi.data
 
-import id.kalupi.data.mapper.toEntity
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.entity.TransactionEntity
 import id.kalupi.domain.importing.ImportMapping
@@ -8,8 +7,11 @@ import id.kalupi.domain.importing.AmountFormat
 import id.kalupi.domain.importing.DateFormats
 import id.kalupi.domain.importing.SignRule
 import id.kalupi.model.Money
+import id.kalupi.model.SignRules
+import id.kalupi.model.TransactionKind
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 import androidx.room.withTransaction
 
 data class ImportCandidate(
@@ -38,11 +40,8 @@ class ImportRepository(private val database: KalupiDatabase) {
         val existing: Set<Triple<String, Long, String>> = allTxns
             .filter { it.accountId == accountId }
             .map { txn ->
-                val signedCents = when (txn.kind) {
-                    "EXPENSE" -> -txn.amountCentavos
-                    "INCOME" -> txn.amountCentavos
-                    else -> txn.amountCentavos
-                }
+                // Same polarity rule as the ledger: the kind alone decides the sign.
+                val signedCents = txn.amountCentavos * SignRules.direction(TransactionKind.valueOf(txn.kind))
                 Triple(txn.date, signedCents, txn.payee)
             }
             .toSet()
@@ -74,9 +73,10 @@ class ImportRepository(private val database: KalupiDatabase) {
                 SignRule.NEGATE -> parsedAmount.unaryMinus()
                 SignRule.AS_IS -> parsedAmount
             }
+            // A zero row cannot become a transaction (amount must be positive) and is not money.
+            if (amount.isZero()) continue
 
-            // payee: blank when none
-            val payee = if (payeeText.isNotEmpty()) payeeText else ""
+            val payee = payeeText
 
             // check duplicate: same date, signed amount, and payee on this account
             val signedAmountKey = amount.centavos
@@ -101,7 +101,8 @@ class ImportRepository(private val database: KalupiDatabase) {
         batchId: String,
         candidates: List<ImportCandidate>,
         accountId: String,
-        categoryId: String?
+        categoryId: String?,
+        now: Instant,
     ): Int {
         // Validate: if any candidate is an expense (amount < 0), categoryId must be non-null
         val hasExpense = candidates.any { it.amount.isNegative() }
@@ -117,20 +118,20 @@ class ImportRepository(private val database: KalupiDatabase) {
             for (candidate in candidates) {
                 if (candidate.isDuplicate) continue
 
-                val kind = if (candidate.amount.isNegative()) "EXPENSE" else "INCOME"
+                val kind = if (candidate.amount.isNegative()) TransactionKind.EXPENSE.name else TransactionKind.INCOME.name
                 val amountCentavos = if (candidate.amount.isNegative()) -candidate.amount.centavos else candidate.amount.centavos
 
                 val entity = TransactionEntity(
-                    id = java.util.UUID.randomUUID().toString(),
+                    id = UUID.randomUUID().toString(),
                     accountId = accountId,
                     kind = kind,
                     amountCentavos = amountCentavos,
                     date = candidate.date.toString(),
-                    categoryId = if (kind == "EXPENSE") categoryId else null,
+                    categoryId = if (kind == TransactionKind.EXPENSE.name) categoryId else null,
                     transferGroupId = null,
                     payee = candidate.payee,
                     note = null,
-                    createdAt = Instant.EPOCH.toString(),
+                    createdAt = now.toString(),
                     importBatchId = batchId,
                 )
 
