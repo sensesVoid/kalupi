@@ -131,7 +131,9 @@ fun KalupiApp(container: AppContainer) {
                             now = container.now,
                         )
                     }
-                    PlanRoute(planViewModel, schedule = schedules.firstOrNull())
+                    // Same source of truth as Home's snapshot: the schedule with the latest
+                    // effectiveFrom wins, not whichever row sorts first by id.
+                    PlanRoute(planViewModel, schedule = schedules.maxByOrNull { it.effectiveFrom })
                 }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
                 composable(SETTINGS_ROUTE) {
@@ -162,6 +164,9 @@ fun KalupiApp(container: AppContainer) {
                 onDismiss = {
                     showAddSheet = false
                     activityViewModel.clearEditing()
+                    // A save may have added or changed rows; reload so the list cannot go stale
+                    // (a stale cursor plus a changed row can duplicate a key on Load more).
+                    activityViewModel.refresh()
                 },
             )
         }

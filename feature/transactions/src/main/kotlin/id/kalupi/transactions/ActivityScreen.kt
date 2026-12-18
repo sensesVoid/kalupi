@@ -24,7 +24,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +43,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ActivityRoute(viewModel: ActivityViewModel) {
-    DisposableEffect(viewModel) { onDispose { viewModel.close() } }
+    // The ViewModel is hoisted in KalupiApp and lives for the app's lifetime (the edit sheet at
+    // the root needs its editing state), so this route must NOT close it: closing cancels its
+    // scope and the next visit would reuse a dead ViewModel. close() stays for test teardown.
     ActivityScreen(viewModel)
 }
 
