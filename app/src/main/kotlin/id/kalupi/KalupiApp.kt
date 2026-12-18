@@ -37,18 +37,26 @@ import id.kalupi.budgets.PlanViewModel
 import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.design.KalupiTheme
+import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
+import id.kalupi.navigation.GOALS_ROUTE
+import id.kalupi.navigation.IMPORT_ROUTE
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
+import id.kalupi.goals.GoalsRoute
+import id.kalupi.goals.GoalsViewModel
 import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
+import id.kalupi.settings.ImportRoute
+import id.kalupi.settings.ImportViewModel
 import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
 import id.kalupi.transactions.ActivityRoute
 import id.kalupi.transactions.ActivityViewModel
 import id.kalupi.transactions.AddTransactionSheet
 import id.kalupi.transactions.AddTransactionViewModel
-
+import id.kalupi.debts.DebtsRoute
+import id.kalupi.debts.DebtsViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,7 +141,12 @@ fun KalupiApp(container: AppContainer) {
                     }
                     // Same source of truth as Home's snapshot: the schedule with the latest
                     // effectiveFrom wins, not whichever row sorts first by id.
-                    PlanRoute(planViewModel, schedule = schedules.maxByOrNull { it.effectiveFrom })
+                    PlanRoute(
+                        planViewModel,
+                        schedule = schedules.maxByOrNull { it.effectiveFrom },
+                        onOpenDebts = { navController.navigate(DEBTS_ROUTE) },
+                        onOpenGoals = { navController.navigate(GOALS_ROUTE) },
+                    )
                 }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
                 composable(SETTINGS_ROUTE) {
@@ -143,6 +156,39 @@ fun KalupiApp(container: AppContainer) {
                         accounts = remember { AccountsViewModel(accountRepository) },
                         categories = remember { CategoriesViewModel(budgetRepository) },
                         schedule = remember { ScheduleViewModel(budgetRepository) },
+                        onImport = { navController.navigate(IMPORT_ROUTE) },
+                    )
+                }
+                composable(DEBTS_ROUTE) {
+                    val debtsViewModel = remember {
+                        DebtsViewModel(container.debtRepository, container.accountRepository)
+                    }
+                    DebtsRoute(
+                        viewModel = debtsViewModel,
+                        onOpenPlan = { navController.popBackStack() },
+                    )
+                }
+                composable(GOALS_ROUTE) {
+                    val goalsViewModel = remember {
+                        GoalsViewModel(container.budgetRepository, container.periodRepository, isIrregular = false)
+                    }
+                    GoalsRoute(
+                        viewModel = goalsViewModel,
+                        onOpenPlan = { navController.popBackStack() },
+                    )
+                }
+                composable(IMPORT_ROUTE) {
+                    val importViewModel = remember {
+                        ImportViewModel(
+                            importRepository = container.importRepository,
+                            accountRepository = container.accountRepository,
+                            budgetRepository = container.budgetRepository,
+                            now = container.now,
+                        )
+                    }
+                    ImportRoute(
+                        viewModel = importViewModel,
+                        onBack = { navController.popBackStack() },
                     )
                 }
             }

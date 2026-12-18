@@ -117,3 +117,49 @@ data class Allocation(
     val periodId: String,
     val assigned: Money,
 )
+
+// annualRate is basis points (2999 = 29.99%), never a percentage decimal. A credit line's
+// balance derives from its linked account; a term loan is the debt itself, with no account.
+data class Debt(
+    val id: String,
+    val name: String,
+    val isCreditLine: Boolean,
+    val openingBalance: Money?,
+    val annualRate: Int?,
+    val termPeriods: Int?,
+    val fixedPayment: Money?,
+    val minimumPayment: Money?,
+    val dueDay: Int?,
+) {
+    init {
+        if (isCreditLine) {
+            require(openingBalance == null) { "a credit line has no opening balance" }
+            require(minimumPayment != null) { "a credit line requires a minimum payment" }
+        } else {
+            require(openingBalance != null) { "a term loan requires an opening balance" }
+            require(termPeriods != null) { "a term loan requires a term in periods" }
+            require(fixedPayment != null) { "a term loan requires a fixed payment" }
+        }
+        val day = requireNotNull(dueDay) { "a debt requires a due day" }
+        require(day in 1..MAX_DUE_DAY) { "due day must be between 1 and 31" }
+    }
+
+    private companion object {
+        const val MAX_DUE_DAY: Int = 31
+    }
+}
+
+// Reporting only: principal and interest split the payment, neither touches the invariant.
+data class DebtPayment(
+    val id: String,
+    val debtId: String,
+    val amount: Money,
+    val principal: Money,
+    val interest: Money,
+    val date: LocalDate,
+    val transactionId: String,
+) {
+    init {
+        require(principal + interest == amount) { "principal plus interest must equal the amount" }
+    }
+}

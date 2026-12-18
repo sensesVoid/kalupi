@@ -24,6 +24,7 @@ fun SettingsRoute(
     accounts: AccountsViewModel,
     categories: CategoriesViewModel,
     schedule: ScheduleViewModel,
+    onImport: () -> Unit = {},
 ) {
     var pane by remember { mutableStateOf(SettingsPane.HUB) }
     when (pane) {
@@ -31,6 +32,7 @@ fun SettingsRoute(
             onAccounts = { pane = SettingsPane.ACCOUNTS },
             onCategories = { pane = SettingsPane.CATEGORIES },
             onSchedule = { pane = SettingsPane.SCHEDULE },
+            onImport = onImport,
         )
         SettingsPane.ACCOUNTS -> AccountsScreen(accounts) { pane = SettingsPane.HUB }
         SettingsPane.CATEGORIES -> CategoriesScreen(categories) { pane = SettingsPane.HUB }
@@ -39,7 +41,12 @@ fun SettingsRoute(
 }
 
 @Composable
-private fun SettingsHub(onAccounts: () -> Unit, onCategories: () -> Unit, onSchedule: () -> Unit) {
+private fun SettingsHub(
+    onAccounts: () -> Unit,
+    onCategories: () -> Unit,
+    onSchedule: () -> Unit,
+    onImport: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().padding(vertical = 16.dp)) {
         Text(
             "Settings",
@@ -62,6 +69,12 @@ private fun SettingsHub(onAccounts: () -> Unit, onCategories: () -> Unit, onSche
             headlineContent = { Text("Pay schedule") },
             supportingContent = { Text("When your period starts and ends") },
             modifier = Modifier.fillMaxWidth().clickable(onClick = onSchedule),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Import") },
+            supportingContent = { Text("Import CSV transactions") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onImport),
         )
         HorizontalDivider()
     }
