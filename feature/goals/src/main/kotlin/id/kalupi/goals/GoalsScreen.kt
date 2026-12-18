@@ -106,9 +106,9 @@ private fun GoalRowItem(row: GoalRow, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "${MoneyFormatter.format(row.paceRequiredPerPeriod)} per period · ${row.paceText ?: "no pace yet"}",
+            "${MoneyFormatter.format(row.paceRequiredPerPeriod)} per period · ${row.paceText}",
             style = MaterialTheme.typography.bodySmall,
-            color = if (row.paceOnTrack == false) {
+            color = if (!row.paceOnTrack) {
                 MaterialTheme.colorScheme.error
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant

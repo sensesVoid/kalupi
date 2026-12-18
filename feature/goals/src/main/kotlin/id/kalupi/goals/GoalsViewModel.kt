@@ -33,8 +33,8 @@ data class GoalRow(
     val targetDate: LocalDate,
     val paceRequiredPerPeriod: Money,
     val paceCompletion: LocalDate?,
-    val paceOnTrack: Boolean?,
-    val paceText: String?,
+    val paceOnTrack: Boolean,
+    val paceText: String,
 )
 
 data class GoalsUiState(
@@ -125,12 +125,10 @@ class GoalsViewModel(
                 contributionRate = if (isIrregular && trailing30DaySpend > Money.ZERO) contributionRate else null,
             )
 
-            val onTrack = pace.onTrack
-            val paceTxt: String? = when {
+            val paceTxt: String = when {
                 pace.completion == null -> "no pace yet"
-                pace.onTrack -> "done by ${pace.completion?.toString()}"
-                !pace.onTrack -> "behind: ${pace.completion?.toString()} vs target ${targetDate}"
-                else -> null
+                pace.onTrack -> "done by ${pace.completion}"
+                else -> "behind: ${pace.completion} vs target $targetDate"
             }
 
             GoalRow(
@@ -141,7 +139,7 @@ class GoalsViewModel(
                 targetDate = targetDate,
                 paceRequiredPerPeriod = pace.requiredPerPeriod,
                 paceCompletion = pace.completion,
-                paceOnTrack = onTrack,
+                paceOnTrack = pace.onTrack,
                 paceText = paceTxt,
             )
         }
