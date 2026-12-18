@@ -1,4 +1,4 @@
-package id.kalupi.domain.importing
+﻿package id.kalupi.domain.importing
 
 import id.kalupi.domain.importing.Csv
 import id.kalupi.domain.importing.AmountFormat
@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
@@ -25,7 +25,7 @@ class CsvTest {
     }
 
     @Test fun `escaped quotes in quoted field`() {
-        val text = """"say ""hi""""
+        val text = "\"say \"\"hi\"\"\""
         val result = Csv.parse(text)
         // The field value should be say "hi" (the inner "" becomes ")
         assertEquals(1, result.size)
@@ -42,7 +42,7 @@ c",d"""
     }
 
     @Test fun `CRLF and trailing newline`() {
-        val text = """a,b\r\nc,d\r\n"""
+        val text = "a,b\r\nc,d\r\n"
         val result = Csv.parse(text)
         assertEquals(2, result.size)
         assertEquals(listOf("a", "b"), result[0])
@@ -51,13 +51,9 @@ c",d"""
 
     @Test fun `unterminated quote throws`() {
         val text = """a,"b,c,d"""
-        var caught = false
-        try {
+        assertThrows(IllegalArgumentException::class.java) {
             Csv.parse(text)
-        } catch (e: IllegalArgumentException) {
-            caught = true
         }
-        assertTrue(caught)
     }
 
     @Test fun `blank lines are skipped`() {
@@ -65,13 +61,14 @@ c",d"""
 
 d,e,f"""
         val result = Csv.parse(text)
-        // Blank line between records should be skipped
-        assertEquals(1, result.size)
+        // The blank line is skipped; the row after it survives.
+        assertEquals(2, result.size)
         assertEquals(listOf("a", "b", "c"), result[0])
+        assertEquals(listOf("d", "e", "f"), result[1])
     }
 
     @Test fun `blank lines at end are not produced as empty records`() {
-        val text = """a,b,c"""""
+        val text = "a,b,c\n"
         val result = Csv.parse(text)
         assertEquals(1, result.size)
         assertEquals(listOf("a", "b", "c"), result[0])
