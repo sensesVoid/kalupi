@@ -35,6 +35,7 @@ import androidx.navigation.compose.rememberNavController
 import id.kalupi.budgets.PlanRoute
 import id.kalupi.budgets.PlanViewModel
 import id.kalupi.dashboard.DashboardRoute
+import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.Destination
 import id.kalupi.navigation.SETTINGS_ROUTE
@@ -102,7 +103,19 @@ fun KalupiApp(container: AppContainer) {
                 startDestination = Destination.HOME.route,
                 modifier = Modifier.padding(padding),
             ) {
-                composable(Destination.HOME.route) { DashboardRoute() }
+                composable(Destination.HOME.route) {
+                    val accounts by container.accountRepository.observeAccounts()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val balances by container.accountRepository.observeBalances()
+                        .collectAsStateWithLifecycle(initialValue = emptyMap())
+                    val homeViewModel = remember { HomeViewModel(container.budgetRepository) }
+                    DashboardRoute(
+                        homeViewModel,
+                        accounts = accounts,
+                        balances = balances,
+                        onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                    )
+                }
                 composable(Destination.ACTIVITY.route) {
                     ActivityRoute(viewModel = activityViewModel)
                 }

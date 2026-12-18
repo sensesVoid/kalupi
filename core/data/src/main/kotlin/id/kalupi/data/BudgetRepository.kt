@@ -21,10 +21,12 @@ import id.kalupi.domain.envelope.EnvelopeEngine
 import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
 import id.kalupi.model.Allocation
 import id.kalupi.model.Category
+import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.PaySchedule
 import id.kalupi.model.SignRules
+import id.kalupi.model.TransactionKind
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +45,8 @@ data class HomeSnapshot(
     val safeToSpend: Money,
     val nextPayday: LocalDate?,
     val state: HomeState,
+    val worstEnvelope: EnvelopeRow? = null,
+    val trailing30DaySpend: Money = Money.ZERO,
 )
 
 data class EnvelopeRow(val category: Category, val available: Money, val assigned: Money = Money.ZERO)
@@ -154,8 +158,30 @@ class BudgetRepository(
         val safeToSpend = EnvelopeEngine.safeToSpend(categories, allocations, transactions)
         // Phase 1 stores one active schedule row; if several exist the latest effectiveFrom wins.
         // shortcut: nextPayday is as of the last DB write, refresh at midnight when the UI exists.
+        val todayDate = today()
         val schedule = scheduleEntities.map { it.toPaySchedule() }.maxByOrNull { it.effectiveFrom }
-        val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(today()) }
+        val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(todayDate) }
+        // Mirror observeEnvelopes per category, then keep the most negative available row.
+        val worstEnvelope = categories
+            .filterNot { it.archived }
+            .map { category ->
+                val assigned = allocations
+                    .filter { it.categoryId == category.id }
+                    .fold(Money.ZERO) { total, allocation -> total + allocation.assigned }
+                EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions), assigned)
+            }
+            .filter { it.available.isNegative() }
+            .minByOrNull { it.available }
+        val categoriesById = categories.associateBy { it.id }
+        val trailingStart = todayDate.minusDays(30)
+        val trailing30DaySpend = transactions
+            .filter { tx ->
+                tx.kind == TransactionKind.EXPENSE &&
+                    categoriesById[tx.categoryId]?.envelopeType == EnvelopeType.SPENDABLE &&
+                    !tx.date.isBefore(trailingStart) &&
+                    !tx.date.isAfter(todayDate)
+            }
+            .fold(Money.ZERO) { total, tx -> total + tx.amount }
         // Spec §7.10 order: deficit (netCashable < 0) is reported before over-assignment.
         val state = when {
             netCashable.isNegative() -> HomeState.DEFICIT
@@ -168,6 +194,8 @@ class BudgetRepository(
             safeToSpend = safeToSpend,
             nextPayday = nextPayday,
             state = state,
+            worstEnvelope = worstEnvelope,
+            trailing30DaySpend = trailing30DaySpend,
         )
     }
 }
