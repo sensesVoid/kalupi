@@ -63,11 +63,14 @@ class DebtsViewModel(
                         val debtId = checkNotNull(account.debtId) // the Account invariant guarantees it
                         val debt = debts.firstOrNull { it.id == debtId }
                         val balance = balances[account.id] ?: Money.ZERO
+                        // The balance is signed: a card that owes is negative, and the
+                        // projection is about the amount owed.
+                        val owed = if (balance.isNegative()) -balance else balance
                         val projection = debt?.let { d ->
                             val rate = d.annualRate
                             val minimum = d.minimumPayment
                             if (rate != null && minimum != null) {
-                                DebtProjector.project(balance, rate, minimum)
+                                DebtProjector.project(owed, rate, minimum)
                             } else {
                                 null
                             }

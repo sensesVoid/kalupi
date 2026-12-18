@@ -94,6 +94,16 @@ class DebtsViewModelTest {
         assertNotNull(row.projection)
     }
 
+    @Test fun `a card that owes money still gets a projection`() = runBlocking {
+        // A credit line that owes has a NEGATIVE signed balance.
+        card(opening = Money.ofPesos(-500))
+        debtRepository.add(terms())
+        val state = await { it.creditLines.single().projection != null }
+        val row = state.creditLines.single()
+        assertEquals(Money.ofPesos(-500), row.balance)
+        assertNotNull(row.projection)
+    }
+
     @Test fun `an unpayable card is flagged`() = runBlocking {
         card()
         // ₱500 at 12% accrues ₱5 of interest a month; ₱1 never covers it.
