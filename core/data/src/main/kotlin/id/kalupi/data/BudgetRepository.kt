@@ -21,14 +21,19 @@ import id.kalupi.domain.envelope.EnvelopeEngine
 import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
 import id.kalupi.model.Allocation
 import id.kalupi.model.Category
+import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
+import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.PaySchedule
 import id.kalupi.model.SignRules
+import id.kalupi.model.TransactionKind
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 enum class HomeState {
     NORMAL, DEFICIT, OVER_ASSIGNED
@@ -40,7 +45,11 @@ data class HomeSnapshot(
     val safeToSpend: Money,
     val nextPayday: LocalDate?,
     val state: HomeState,
+    val worstEnvelope: EnvelopeRow? = null,
+    val trailing30DaySpend: Money = Money.ZERO,
 )
+
+data class EnvelopeRow(val category: Category, val available: Money, val assigned: Money = Money.ZERO)
 
 class BudgetRepository(
     private val accountDao: AccountDao,
@@ -53,6 +62,39 @@ class BudgetRepository(
 
     suspend fun addCategory(category: Category) {
         categoryDao.insert(category.toEntity())
+    }
+
+    fun observeCategories(): Flow<List<Category>> =
+        categoryDao.observeAll().map { rows -> rows.filterNot { it.archived }.map { it.toCategory() } }
+
+    fun observeSchedules(): Flow<List<PaySchedule>> =
+        payScheduleDao.observeAll().map { rows -> rows.map { it.toPaySchedule() } }
+
+    // One row per category with the cumulative available amount. Every Plan screen reads this.
+    fun observeEnvelopes(): Flow<List<EnvelopeRow>> = combine(
+        categoryDao.observeAll(),
+        allocationDao.observeAll(),
+        transactionDao.observeAll(),
+    ) { categoryRows, allocationRows, transactionRows ->
+        val allocations = allocationRows.map { it.toAllocation() }
+        val transactions = transactionRows.map { it.toTransaction() }
+        categoryRows.map { row ->
+            val category = row.toCategory()
+            val assigned = allocations
+                .filter { it.categoryId == category.id }
+                .fold(Money.ZERO) { total, allocation -> total + allocation.assigned }
+            EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions), assigned)
+        }.filterNot { it.category.archived }
+    }
+
+    // Archiving with money is blocked (spec §7.5): the balance must move first. One read of the
+    // envelopes flow gives the category and its available amount from the same emission.
+    suspend fun archiveCategory(id: String) {
+        val row = observeEnvelopes().first().singleOrNull { it.category.id == id } ?: error("unknown category $id")
+        require(row.available.isZero()) {
+            "a category holding ${MoneyFormatter.format(row.available)} cannot be archived"
+        }
+        categoryDao.archive(id)
     }
 
     // @Upsert replaces a row rather than adding to it, so merge here: a second assign to the
@@ -116,8 +158,30 @@ class BudgetRepository(
         val safeToSpend = EnvelopeEngine.safeToSpend(categories, allocations, transactions)
         // Phase 1 stores one active schedule row; if several exist the latest effectiveFrom wins.
         // shortcut: nextPayday is as of the last DB write, refresh at midnight when the UI exists.
+        val todayDate = today()
         val schedule = scheduleEntities.map { it.toPaySchedule() }.maxByOrNull { it.effectiveFrom }
-        val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(today()) }
+        val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(todayDate) }
+        // Mirror observeEnvelopes per category, then keep the most negative available row.
+        val worstEnvelope = categories
+            .filterNot { it.archived }
+            .map { category ->
+                val assigned = allocations
+                    .filter { it.categoryId == category.id }
+                    .fold(Money.ZERO) { total, allocation -> total + allocation.assigned }
+                EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions), assigned)
+            }
+            .filter { it.available.isNegative() }
+            .minByOrNull { it.available }
+        val categoriesById = categories.associateBy { it.id }
+        val trailingStart = todayDate.minusDays(30)
+        val trailing30DaySpend = transactions
+            .filter { tx ->
+                tx.kind == TransactionKind.EXPENSE &&
+                    categoriesById[tx.categoryId]?.envelopeType == EnvelopeType.SPENDABLE &&
+                    !tx.date.isBefore(trailingStart) &&
+                    !tx.date.isAfter(todayDate)
+            }
+            .fold(Money.ZERO) { total, tx -> total + tx.amount }
         // Spec §7.10 order: deficit (netCashable < 0) is reported before over-assignment.
         val state = when {
             netCashable.isNegative() -> HomeState.DEFICIT
@@ -130,6 +194,8 @@ class BudgetRepository(
             safeToSpend = safeToSpend,
             nextPayday = nextPayday,
             state = state,
+            worstEnvelope = worstEnvelope,
+            trailing30DaySpend = trailing30DaySpend,
         )
     }
 }

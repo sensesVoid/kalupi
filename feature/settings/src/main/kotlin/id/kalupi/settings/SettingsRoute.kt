@@ -1,0 +1,68 @@
+package id.kalupi.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+private enum class SettingsPane { HUB, ACCOUNTS, CATEGORIES, SCHEDULE }
+
+@Composable
+fun SettingsRoute(
+    accounts: AccountsViewModel,
+    categories: CategoriesViewModel,
+    schedule: ScheduleViewModel,
+) {
+    var pane by remember { mutableStateOf(SettingsPane.HUB) }
+    when (pane) {
+        SettingsPane.HUB -> SettingsHub(
+            onAccounts = { pane = SettingsPane.ACCOUNTS },
+            onCategories = { pane = SettingsPane.CATEGORIES },
+            onSchedule = { pane = SettingsPane.SCHEDULE },
+        )
+        SettingsPane.ACCOUNTS -> AccountsScreen(accounts) { pane = SettingsPane.HUB }
+        SettingsPane.CATEGORIES -> CategoriesScreen(categories) { pane = SettingsPane.HUB }
+        SettingsPane.SCHEDULE -> ScheduleScreen(schedule) { pane = SettingsPane.HUB }
+    }
+}
+
+@Composable
+private fun SettingsHub(onAccounts: () -> Unit, onCategories: () -> Unit, onSchedule: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(vertical = 16.dp)) {
+        Text(
+            "Settings",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        ListItem(
+            headlineContent = { Text("Accounts") },
+            supportingContent = { Text("Cash, wallets, banks and cards") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onAccounts),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Categories") },
+            supportingContent = { Text("The envelopes you spend from") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onCategories),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Pay schedule") },
+            supportingContent = { Text("When your period starts and ends") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onSchedule),
+        )
+        HorizontalDivider()
+    }
+}

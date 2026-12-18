@@ -34,6 +34,22 @@ object EnvelopeEngine {
         .filter { it.envelopeType == EnvelopeType.SPENDABLE }
         .fold(Money.ZERO) { acc, category -> acc + available(category, allocations, transactions) }
 
+    // Six parameters mirror allocate/transfer semantics and the brief's public signature.
+    @Suppress("LongParameterList")
+    fun move(
+        current: List<Allocation>,
+        fromCategoryId: String,
+        toCategoryId: String,
+        amount: Money,
+        periodId: String,
+        openPeriod: String,
+    ): List<Allocation> {
+        require(fromCategoryId != toCategoryId) { "cannot move to the same envelope" }
+        require(amount > Money.ZERO) { "move amount must be positive" }
+        val debited = assign(current, fromCategoryId, -amount, periodId, openPeriod)
+        return assign(debited, toCategoryId, amount, periodId, openPeriod)
+    }
+
     // Over-assignment is allowed on purpose: the remainder goes negative instead of clamping.
     fun assign(
         current: List<Allocation>,

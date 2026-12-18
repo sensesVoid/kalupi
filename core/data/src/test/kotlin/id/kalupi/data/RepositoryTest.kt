@@ -67,7 +67,7 @@ class RepositoryTest {
             KalupiDatabase::class.java,
         ).allowMainThreadQueries().build()
         accountRepository = AccountRepository(db.accountDao())
-        transactionRepository = TransactionRepository(db.transactionDao())
+        transactionRepository = TransactionRepository(db.transactionDao(), db.accountDao(), db.categoryDao())
         budgetRepository = BudgetRepository(
             accountDao = db.accountDao(),
             transactionDao = db.transactionDao(),
@@ -90,6 +90,8 @@ class RepositoryTest {
         assertEquals(Money.ZERO, home.netCashable)
         assertEquals(Money.ZERO, home.readyToAssign)
         assertEquals(Money.ZERO, home.safeToSpend)
+        assertNull(home.worstEnvelope)
+        assertEquals(Money.ZERO, home.trailing30DaySpend)
     }
 
     @Test
@@ -121,6 +123,23 @@ class RepositoryTest {
         assertEquals(Money.ofPesos(3_000), home.readyToAssign)
         assertEquals(Money.ofPesos(2_000), home.safeToSpend)
         assertEquals(LocalDate.of(2026, 12, 30), home.nextPayday)
+    }
+
+    @Test
+    fun `home snapshot reports the worst envelope and trailing spendable spend`() = runBlocking {
+        givenCash(5_000)
+        budgetRepository.addCategory(category("food", EnvelopeType.SPENDABLE))
+        transactionRepository.add(
+            tx("recent", "cash", TransactionKind.EXPENSE, 412, categoryId = "food", date = TODAY.minusDays(10)),
+        )
+        transactionRepository.add(
+            tx("old", "cash", TransactionKind.EXPENSE, 100, categoryId = "food", date = TODAY.minusDays(40)),
+        )
+        val home = budgetRepository.observeHome().first()
+        // Only the 10-day-old spendable expense is inside the trailing 30-day window.
+        assertEquals(Money.ofPesos(412), home.trailing30DaySpend)
+        assertEquals("food", home.worstEnvelope?.category?.name)
+        assertEquals(Money.ofPesos(-512), home.worstEnvelope?.available)
     }
 
     @Test
@@ -401,12 +420,13 @@ class RepositoryTest {
         categoryId: String? = null,
         transferGroupId: String? = null,
         note: String? = null,
+        date: LocalDate = LocalDate.of(2026, 12, 10),
     ): Transaction = Transaction(
         id = id,
         accountId = accountId,
         kind = kind,
         amount = Money.ofPesos(pesos),
-        date = LocalDate.of(2026, 12, 10),
+        date = date,
         categoryId = categoryId,
         transferGroupId = transferGroupId,
         payee = "Payee",

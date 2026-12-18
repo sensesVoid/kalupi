@@ -1,0 +1,29 @@
+package id.kalupi
+
+import android.content.Context
+import id.kalupi.data.AccountRepository
+import id.kalupi.data.BudgetRepository
+import id.kalupi.data.PeriodRepository
+import id.kalupi.data.TransactionRepository
+import id.kalupi.database.KalupiDatabase
+import id.kalupi.database.KalupiDatabaseFactory
+import java.time.Instant
+import java.time.LocalDate
+
+// The whole object graph. One database instance, shared by every repository.
+class AppContainer(context: Context) {
+    private val database: KalupiDatabase = KalupiDatabaseFactory.create(context)
+
+    val accountRepository = AccountRepository(database.accountDao())
+    val periodRepository = PeriodRepository(database)
+    val transactionRepository = TransactionRepository(database.transactionDao(), database.accountDao(), database.categoryDao())
+    val budgetRepository = BudgetRepository(
+        accountDao = database.accountDao(),
+        transactionDao = database.transactionDao(),
+        categoryDao = database.categoryDao(),
+        allocationDao = database.allocationDao(),
+        payScheduleDao = database.payScheduleDao(),
+    )
+    val today: () -> LocalDate = { LocalDate.now() }
+    val now: () -> Instant = { Instant.now() }
+}

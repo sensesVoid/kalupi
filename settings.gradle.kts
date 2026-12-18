@@ -28,4 +28,8 @@ include(
     ":core:database",
     ":core:designsystem",
     ":app",
+    ":feature:dashboard",
+    ":feature:transactions",
+    ":feature:budgets",
+    ":feature:settings",
 )

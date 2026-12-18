@@ -4,18 +4,184 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import id.kalupi.budgets.PlanRoute
+import id.kalupi.budgets.PlanViewModel
+import id.kalupi.dashboard.DashboardRoute
+import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.design.KalupiTheme
+import id.kalupi.navigation.Destination
+import id.kalupi.navigation.SETTINGS_ROUTE
+import id.kalupi.navigation.selectedDestination
+import id.kalupi.settings.AccountsViewModel
+import id.kalupi.settings.CategoriesViewModel
+import id.kalupi.settings.ScheduleViewModel
+import id.kalupi.settings.SettingsRoute
+import id.kalupi.transactions.ActivityRoute
+import id.kalupi.transactions.ActivityViewModel
+import id.kalupi.transactions.AddTransactionSheet
+import id.kalupi.transactions.AddTransactionViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KalupiApp() }
+        val container = AppContainer(applicationContext)
+        setContent { KalupiApp(container) }
     }
 }
 
 @Composable
-fun KalupiApp() {
-    KalupiTheme { PlaceholderScreen() }
+fun KalupiApp(container: AppContainer) {
+    KalupiTheme {
+        val navController = rememberNavController()
+        var showAddSheet by remember { mutableStateOf(false) }
+        val activityViewModel = remember { ActivityViewModel(container.transactionRepository) }
+        val editing by activityViewModel.editing.collectAsStateWithLifecycle()
+        val route by navController.currentBackStackEntryAsState()
+            .let { backStack -> androidx.compose.runtime.derivedStateOf { backStack.value?.destination?.route } }
+        val isTab = Destination.entries.any { it.route == route }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (isTab) {
+                    NavigationBar {
+                        Destination.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = selectedDestination(route) == destination,
+                                onClick = {
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(destination.icon(), contentDescription = destination.label) },
+                                label = { Text(destination.label) },
+                            )
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                FloatingActionButton(onClick = { showAddSheet = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Add transaction")
+                }
+            },
+            floatingActionButtonPosition = FabPosition.Center,
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = Destination.HOME.route,
+                modifier = Modifier.padding(padding),
+            ) {
+                composable(Destination.HOME.route) {
+                    val accounts by container.accountRepository.observeAccounts()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val balances by container.accountRepository.observeBalances()
+                        .collectAsStateWithLifecycle(initialValue = emptyMap())
+                    val homeViewModel = remember { HomeViewModel(container.budgetRepository) }
+                    DashboardRoute(
+                        homeViewModel,
+                        accounts = accounts,
+                        balances = balances,
+                        onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                        onOpenPlan = { navController.navigate(Destination.PLAN.route) },
+                    )
+                }
+                composable(Destination.ACTIVITY.route) {
+                    ActivityRoute(viewModel = activityViewModel)
+                }
+                composable(Destination.PLAN.route) {
+                    val schedules by container.budgetRepository.observeSchedules()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val planViewModel = remember {
+                        PlanViewModel(
+                            container.periodRepository,
+                            container.budgetRepository,
+                            container.today,
+                            now = container.now,
+                        )
+                    }
+                    // Same source of truth as Home's snapshot: the schedule with the latest
+                    // effectiveFrom wins, not whichever row sorts first by id.
+                    PlanRoute(planViewModel, schedule = schedules.maxByOrNull { it.effectiveFrom })
+                }
+                composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
+                composable(SETTINGS_ROUTE) {
+                    val accountRepository = container.accountRepository
+                    val budgetRepository = container.budgetRepository
+                    SettingsRoute(
+                        accounts = remember { AccountsViewModel(accountRepository) },
+                        categories = remember { CategoriesViewModel(budgetRepository) },
+                        schedule = remember { ScheduleViewModel(budgetRepository) },
+                    )
+                }
+            }
+        }
+
+        if (showAddSheet || editing != null) {
+            val addViewModel = remember(showAddSheet, editing) {
+                AddTransactionViewModel(
+                    accountRepository = container.accountRepository,
+                    budgetRepository = container.budgetRepository,
+                    transactionRepository = container.transactionRepository,
+                    today = container.today,
+                    now = container.now,
+                    initial = editing,
+                )
+            }
+            AddTransactionSheet(
+                viewModel = addViewModel,
+                onDismiss = {
+                    showAddSheet = false
+                    activityViewModel.clearEditing()
+                    // A save may have added or changed rows; reload so the list cannot go stale
+                    // (a stale cursor plus a changed row can duplicate a key on Load more).
+                    activityViewModel.refresh()
+                },
+            )
+        }
+    }
+}
+
+// shortcut: placeholder tab, replace with :feature:insights in Plan 4.
+@Composable
+private fun InsightsPlaceholder() {
+    Text("Insights arrive in Plan 4", Modifier.padding(24.dp))
+}
+
+private fun Destination.icon(): ImageVector = when (this) {
+    Destination.HOME -> Icons.Filled.Home
+    Destination.ACTIVITY -> Icons.Filled.List
+    Destination.PLAN -> Icons.Filled.ShoppingCart
+    Destination.INSIGHTS -> Icons.Filled.Info
 }
