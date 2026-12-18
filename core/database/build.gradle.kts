@@ -5,6 +5,10 @@ plugins {
 
 android {
     namespace = "id.kalupi.database"
+    // MigrationTestHelper loads the exported schemas from test assets under Robolectric.
+    sourceSets {
+        getByName("test").assets.srcDir("$projectDir/schemas")
+    }
 }
 
 ksp {
@@ -17,4 +21,5 @@ dependencies {
     api(libs.androidx.room.ktx)
     implementation(projects.core.model)
     ksp(libs.androidx.room.compiler)
+    testImplementation(libs.androidx.room.testing)
 }

@@ -4,6 +4,8 @@ import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.entity.AllocationEntity
 import id.kalupi.database.entity.BudgetPeriodEntity
 import id.kalupi.database.entity.CategoryEntity
+import id.kalupi.database.entity.DebtEntity
+import id.kalupi.database.entity.DebtPaymentEntity
 import id.kalupi.database.entity.PayScheduleEntity
 import id.kalupi.database.entity.TransactionEntity
 import id.kalupi.model.Account
@@ -11,6 +13,8 @@ import id.kalupi.model.AccountType
 import id.kalupi.model.Allocation
 import id.kalupi.model.BudgetPeriod
 import id.kalupi.model.Category
+import id.kalupi.model.Debt
+import id.kalupi.model.DebtPayment
 import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.PayFrequency
@@ -137,4 +141,48 @@ fun AllocationEntity.toAllocation(): Allocation = Allocation(
     categoryId = categoryId,
     periodId = periodId,
     assigned = Money.ofCentavos(assignedCentavos),
+)
+
+fun Debt.toEntity(): DebtEntity = DebtEntity(
+    id = id,
+    name = name,
+    isCreditLine = isCreditLine,
+    openingBalanceCentavos = openingBalance?.centavos,
+    annualRate = annualRate,
+    termPeriods = termPeriods,
+    fixedPaymentCentavos = fixedPayment?.centavos,
+    minimumPaymentCentavos = minimumPayment?.centavos,
+    dueDay = dueDay,
+)
+
+fun DebtEntity.toDebt(): Debt = Debt(
+    id = id,
+    name = name,
+    isCreditLine = isCreditLine,
+    openingBalance = openingBalanceCentavos?.let { Money.ofCentavos(it) },
+    annualRate = annualRate,
+    termPeriods = termPeriods,
+    fixedPayment = fixedPaymentCentavos?.let { Money.ofCentavos(it) },
+    minimumPayment = minimumPaymentCentavos?.let { Money.ofCentavos(it) },
+    dueDay = dueDay,
+)
+
+fun DebtPayment.toEntity(): DebtPaymentEntity = DebtPaymentEntity(
+    id = id,
+    debtId = debtId,
+    amountCentavos = amount.centavos,
+    principalCentavos = principal.centavos,
+    interestCentavos = interest.centavos,
+    date = date.toString(),
+    transactionId = transactionId,
+)
+
+fun DebtPaymentEntity.toDebtPayment(): DebtPayment = DebtPayment(
+    id = id,
+    debtId = debtId,
+    amount = Money.ofCentavos(amountCentavos),
+    principal = Money.ofCentavos(principalCentavos),
+    interest = Money.ofCentavos(interestCentavos),
+    date = LocalDate.parse(date),
+    transactionId = transactionId,
 )
