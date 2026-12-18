@@ -74,6 +74,10 @@ d,e,f"""
         assertEquals(listOf("a", "b", "c"), result[0])
     }
 
+    @Test fun `a quoted empty field is a real record`() {
+        assertEquals(listOf(listOf("")), Csv.parse("\"\""))
+    }
+
     @Test fun `amountFormat_phiPesos`() {
         assertEquals(123456, AmountFormat.parse("₱1,234.56")?.centavos)
     }
@@ -92,6 +96,10 @@ d,e,f"""
 
     @Test fun `amountFormat_wPesoParenthesesNegative`() {
         assertEquals(-123456, AmountFormat.parse("(₱1,234.56)")?.centavos)
+    }
+
+    @Test fun `amountFormat_parenthesesNeverFlipAnInnerMinus`() {
+        assertEquals(-12345, AmountFormat.parse("(-123.45)")?.centavos)
     }
 
     @Test fun `amountFormat_negative`() {

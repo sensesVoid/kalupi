@@ -20,17 +20,19 @@ object Csv {
         val fields = mutableListOf<String>()
         val field = StringBuilder()
         var inQuotes = false
+        var anyQuoted = false
         var line = 1
         var i = 0
 
         fun endRecord() {
             fields.add(field.toString())
             field.clear()
-            // Blank lines and all-empty records are skipped, not emitted.
-            if (fields.any { it.isNotEmpty() }) {
+            // Blank lines are skipped, but a record of quoted empty fields ("" or "","") is real.
+            if (fields.any { it.isNotEmpty() } || anyQuoted) {
                 rows.add(fields.toList())
             }
             fields.clear()
+            anyQuoted = false
         }
 
         while (i < text.length) {
@@ -46,6 +48,7 @@ object Csv {
                 }
                 !inQuotes && ch == '"' && field.isEmpty() -> {
                     inQuotes = true
+                    anyQuoted = true
                     i++
                 }
                 inQuotes -> {
@@ -72,7 +75,7 @@ object Csv {
         }
         require(!inQuotes) { "unterminated quote at line $line" }
         // Commit the last record unless the text ended on a separator.
-        if (field.isNotEmpty() || fields.isNotEmpty()) {
+        if (field.isNotEmpty() || fields.isNotEmpty() || anyQuoted) {
             endRecord()
         }
         return rows

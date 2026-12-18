@@ -15,7 +15,8 @@ object AmountFormat {
         val cleaned = inner.filter { it != '₱' && it != ' ' }.replace(",", "")
         return runCatching { Money.parse(cleaned) }
             .getOrNull()
-            ?.let { if (negative) -it else it }
+            // Parentheses are the negative marker, so they never flip an inner minus to positive.
+            ?.let { money -> if (negative) { if (money.isNegative()) money else -money } else money }
     }
 }
 
