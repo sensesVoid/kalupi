@@ -45,7 +45,7 @@ data class HomeSnapshot(
     val state: HomeState,
 )
 
-data class EnvelopeRow(val category: Category, val available: Money)
+data class EnvelopeRow(val category: Category, val available: Money, val assigned: Money = Money.ZERO)
 
 class BudgetRepository(
     private val accountDao: AccountDao,
@@ -76,7 +76,10 @@ class BudgetRepository(
         val transactions = transactionRows.map { it.toTransaction() }
         categoryRows.map { row ->
             val category = row.toCategory()
-            EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions))
+            val assigned = allocations
+                .filter { it.categoryId == category.id }
+                .fold(Money.ZERO) { total, allocation -> total + allocation.assigned }
+            EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions), assigned)
         }.filterNot { it.category.archived }
     }
 

@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import id.kalupi.budgets.PlanRoute
+import id.kalupi.budgets.PlanViewModel
 import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.Destination
@@ -105,7 +106,14 @@ fun KalupiApp(container: AppContainer) {
                 composable(Destination.ACTIVITY.route) {
                     ActivityRoute(viewModel = activityViewModel)
                 }
-                composable(Destination.PLAN.route) { PlanRoute() }
+                composable(Destination.PLAN.route) {
+                    val schedules by container.budgetRepository.observeSchedules()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    val planViewModel = remember {
+                        PlanViewModel(container.periodRepository, container.budgetRepository, container.today)
+                    }
+                    PlanRoute(planViewModel, schedule = schedules.firstOrNull())
+                }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
                 composable(SETTINGS_ROUTE) {
                     val accountRepository = container.accountRepository

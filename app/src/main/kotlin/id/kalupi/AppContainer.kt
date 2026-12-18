@@ -3,6 +3,7 @@ package id.kalupi
 import android.content.Context
 import id.kalupi.data.AccountRepository
 import id.kalupi.data.BudgetRepository
+import id.kalupi.data.PeriodRepository
 import id.kalupi.data.TransactionRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.KalupiDatabaseFactory
@@ -14,6 +15,7 @@ class AppContainer(context: Context) {
     private val database: KalupiDatabase = KalupiDatabaseFactory.create(context)
 
     val accountRepository = AccountRepository(database.accountDao())
+    val periodRepository = PeriodRepository(database)
     val transactionRepository = TransactionRepository(database.transactionDao(), database.accountDao(), database.categoryDao())
     val budgetRepository = BudgetRepository(
         accountDao = database.accountDao(),
