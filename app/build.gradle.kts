@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
@@ -51,6 +51,7 @@ dependencies {
     implementation(projects.feature.transactions)
     implementation(projects.feature.budgets)
     implementation(projects.feature.settings)
+    implementation(projects.feature.debts)
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.platform.launcher)

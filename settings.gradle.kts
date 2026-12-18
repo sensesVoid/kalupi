@@ -29,6 +29,7 @@ include(
     ":core:designsystem",
     ":app",
     ":feature:dashboard",
+    ":feature:debts",
     ":feature:transactions",
     ":feature:budgets",
     ":feature:settings",

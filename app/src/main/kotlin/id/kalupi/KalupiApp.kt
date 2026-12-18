@@ -37,6 +37,7 @@ import id.kalupi.budgets.PlanViewModel
 import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.design.KalupiTheme
+import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
@@ -48,7 +49,8 @@ import id.kalupi.transactions.ActivityRoute
 import id.kalupi.transactions.ActivityViewModel
 import id.kalupi.transactions.AddTransactionSheet
 import id.kalupi.transactions.AddTransactionViewModel
-
+import id.kalupi.debts.DebtsRoute
+import id.kalupi.debts.DebtsViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,7 +135,11 @@ fun KalupiApp(container: AppContainer) {
                     }
                     // Same source of truth as Home's snapshot: the schedule with the latest
                     // effectiveFrom wins, not whichever row sorts first by id.
-                    PlanRoute(planViewModel, schedule = schedules.maxByOrNull { it.effectiveFrom })
+                    PlanRoute(
+                        planViewModel,
+                        schedule = schedules.maxByOrNull { it.effectiveFrom },
+                        onOpenDebts = { navController.navigate(DEBTS_ROUTE) },
+                    )
                 }
                 composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
                 composable(SETTINGS_ROUTE) {
@@ -143,6 +149,15 @@ fun KalupiApp(container: AppContainer) {
                         accounts = remember { AccountsViewModel(accountRepository) },
                         categories = remember { CategoriesViewModel(budgetRepository) },
                         schedule = remember { ScheduleViewModel(budgetRepository) },
+                    )
+                }
+                composable(DEBTS_ROUTE) {
+                    val debtsViewModel = remember {
+                        DebtsViewModel(container.debtRepository, container.accountRepository)
+                    }
+                    DebtsRoute(
+                        viewModel = debtsViewModel,
+                        onOpenPlan = { navController.popBackStack() },
                     )
                 }
             }
