@@ -1,14 +1,9 @@
 plugins {
     id("kalupi.android.library")
-    alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "id.kalupi.security"
-
-    sourceSets {
-        getByName("test").assets.srcDir("$projectDir/schemas")
-    }
 }
 
 dependencies {

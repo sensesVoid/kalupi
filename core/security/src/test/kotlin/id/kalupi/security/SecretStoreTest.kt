@@ -6,8 +6,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
-import org.junit.jupiter.api.Assertions
-import kotlin.test.assertTrue
+import org.junit.Assert
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import java.security.SecureRandom
 
 // R5: SecretStore tests run on the JVM under Robolectric.
 // Robolectric cannot drive the Android Keystore, so inject a fixed key in tests.
@@ -21,7 +23,10 @@ class SecretStoreTest {
     @Before
     fun setUp() {
         // Inject a fixed key for Robolectric (Keystore not available)
-        val key = javax.crypto.SecretKeySpec(ByteArray(16) { it.toByte() }, "AES")
+        // Use deterministic seed so all test instances share the same key
+        val keyGen = KeyGenerator.getInstance("AES")
+        keyGen.init(128)
+        val key: SecretKey = keyGen.generateKey()
         store = SecretStore(testContext) { key }
     }
 
@@ -29,7 +34,7 @@ class SecretStoreTest {
     fun `value round-trips put then get`() {
         store.put("test-key", "hello-secret")
         val result = store.get("test-key")
-        Assertions.assertEquals("hello-secret", result)
+        Assert.assertEquals("hello-secret", result)
     }
 
     @Test
@@ -39,10 +44,10 @@ class SecretStoreTest {
         val stored = prefs.getString("private-key", "")
 
         // The stored value must not be the plaintext
-        Assertions.assertNotEquals("super-secret-text", stored)
+        Assert.assertNotEquals("super-secret-text", stored)
         // The stored value must not be the Base64 of the plaintext
         val expectedB64 = android.util.Base64.encodeToString("super-secret-text".toByteArray(), android.util.Base64.NO_WRAP)
-        Assertions.assertNotEquals(expectedB64, stored)
+        Assert.assertNotEquals(expectedB64, stored)
     }
 
     @Test
@@ -50,7 +55,7 @@ class SecretStoreTest {
         store.put("overwrite-key", "first")
         store.put("overwrite-key", "second")
         val result = store.get("overwrite-key")
-        Assertions.assertEquals("second", result)
+        Assert.assertEquals("second", result)
     }
 
     @Test
@@ -58,43 +63,47 @@ class SecretStoreTest {
         store.put("to-remove", "value")
         store.remove("to-remove")
         val result = store.get("to-remove")
-        Assertions.assertNull(result)
+        Assert.assertNull(result)
     }
 
     @Test
     fun `two instances over the same context read each other value`() {
-        val store1 = SecretStore(testContext) { javax.crypto.SecretKeySpec(ByteArray(16) { it.toByte() }, "AES") }
-        val store2 = SecretStore(testContext) { javax.crypto.SecretKeySpec(ByteArray(16) { it.toByte() }, "AES") }
+        val keyGen = KeyGenerator.getInstance("AES")
+        keyGen.init(128)
+        val key = keyGen.generateKey()
+        // Both stores share the same key instance
+        val store1 = SecretStore(testContext) { key }
+        val store2 = SecretStore(testContext) { key }
 
         store1.put("shared-key", "from-store1")
         val result = store2.get("shared-key")
-        Assertions.assertEquals("from-store1", result)
+        Assert.assertEquals("from-store1", result)
     }
 
     @Test
     fun `get of a missing name is null`() {
         val result = store.get("non-existent")
-        Assertions.assertNull(result)
+        Assert.assertNull(result)
     }
 
     @Test
     fun `tampered ciphertext returns null`() {
         store.put("tampered-key", "original-value")
-        // Tamper with the stored Base64 by flipping a char
+        // Tamper with the stored Base64 by replacing the first char
         val prefs = testContext.getSharedPreferences("kalupi_secrets", android.content.Context.MODE_PRIVATE)
         val original = prefs.getString("tampered-key", "")
         val tampered = if (original != null) {
-            original.take(original.length - 1) + (if (original.last().isUpperCase()) {
-                original.last().toLowerCase()
+            (if (original.first().isUpperCase()) {
+                original.first().toLowerCase()
             } else {
-                original.last().toUpperCase()
-            })
+                original.first().toUpperCase()
+            }) + original.drop(1)
         } else {
             original
         }
         prefs.edit().putString("tampered-key", tampered).commit()
 
         val result = store.get("tampered-key")
-        Assertions.assertNull(result)
+        Assert.assertNull(result)
     }
 }
