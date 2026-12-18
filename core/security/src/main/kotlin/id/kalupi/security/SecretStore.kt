@@ -2,11 +2,9 @@ package id.kalupi.security
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.security.Key
 import java.security.KeyStore
-import javax.crypto.Cipher
+import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 private const val PREFS_NAME = "kalupi_secrets"
 private const val KEY_ALIAS = "kalupi_secrets_key"
@@ -14,20 +12,19 @@ private const val IV_LENGTH = 12
 private const val TAG = 128
 
 object KeystoreKey {
-    fun getOrCreate(): Key {
+    private const val ALIAS = "kalupi_secrets_key"
+
+    fun getOrCreate(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        if (keyStore.containsAlias(KEY_ALIAS)) {
-            return (keyStore.getEntry(KEY_ALIAS, null) as KeyStore.SecretKeyEntry).secretKey
-        }
-        throw IllegalStateException("Keystore key $KEY_ALIAS not found")
+        return (keyStore.getEntry(ALIAS, null) as KeyStore.SecretKeyEntry).secretKey
     }
 }
 
 class SecretStore(
     context: Context,
-    keyProvider: () -> Key = { KeystoreKey.getOrCreate() }
+    keyProvider: () -> SecretKey = { KeystoreKey.getOrCreate() }
 ) {
-    private val _keyProvider: () -> Key = keyProvider
+    private val _keyProvider: () -> SecretKey = keyProvider
     private val ctx: Context = context
     private val sharedPrefs: SharedPreferences
         get() = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -62,16 +59,16 @@ class SecretStore(
         return iv
     }
 
-    private fun encrypt(plaintext: String, key: Key, iv: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG, iv))
+    private fun encrypt(plaintext: String, key: SecretKey, iv: ByteArray): ByteArray {
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(TAG, iv))
         return cipher.doFinal(plaintext.toByteArray())
     }
 
-    private fun decrypt(ciphertext: ByteArray, key: Key, iv: ByteArray): String? {
+    private fun decrypt(ciphertext: ByteArray, key: SecretKey, iv: ByteArray): String? {
         try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG, iv))
+            val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(TAG, iv))
             return String(cipher.doFinal(ciphertext))
         } catch (e: Exception) {
             return null
