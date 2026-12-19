@@ -49,35 +49,47 @@ class AiSuggestionParserTest {
 
     @Test
     fun `rejects unknown category id for ASSIGN`() {
-        val json = """{"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": 100, "categoryId": "unknown"}]}"""
+        val json = """
+            {"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN",
+                "figure": 100, "categoryId": "unknown"}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "Unknown category id should fail")
     }
 
     @Test
     fun `rejects unknown category id for COVER`() {
-        val json = """{"suggestions": [{"title": "Test", "rationale": "test", "action": "COVER", "figure": 0, "categoryId": "unknown", "fromCategoryId": "env-1"}]}"""
+        val json = """
+            {"suggestions": [{"title": "Test", "rationale": "test", "action": "COVER", "figure": 0,
+                "categoryId": "unknown", "fromCategoryId": "env-1"}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "Unknown category id should fail")
     }
 
     @Test
     fun `rejects decimal amount`() {
-        val json = """{"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": 248.5}]}"""
+        val json = """
+            {"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": 248.5}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "Decimal amount should fail")
     }
 
     @Test
     fun `rejects string amount`() {
-        val json = """{"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": "248"}]}"""
+        val json = """
+            {"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": "248"}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "String amount should fail")
     }
 
     @Test
     fun `rejects negative figure`() {
-        val json = """{"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": -10}]}"""
+        val json = """
+            {"suggestions": [{"title": "Test", "rationale": "test", "action": "ASSIGN", "figure": -10}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "Negative figure should fail")
     }
@@ -96,21 +108,26 @@ class AiSuggestionParserTest {
 
     @Test
     fun `rejects 6 suggestions`() {
-        val json = """{"suggestions": [
-            {"title": "S1", "rationale": "r1", "action": "NONE", "figure": 100},
-            {"title": "S2", "rationale": "r2", "action": "NONE", "figure": 200},
-            {"title": "S3", "rationale": "r3", "action": "NONE", "figure": 300},
-            {"title": "S4", "rationale": "r4", "action": "NONE", "figure": 400},
-            {"title": "S5", "rationale": "r5", "action": "NONE", "figure": 500},
-            {"title": "S6", "rationale": "r6", "action": "NONE", "figure": 600}
-        ]}"""
+        val json = """
+            {"suggestions": [
+                {"title": "S1", "rationale": "r1", "action": "NONE", "figure": 100},
+                {"title": "S2", "rationale": "r2", "action": "NONE", "figure": 200},
+                {"title": "S3", "rationale": "r3", "action": "NONE", "figure": 300},
+                {"title": "S4", "rationale": "r4", "action": "NONE", "figure": 400},
+                {"title": "S5", "rationale": "r5", "action": "NONE", "figure": 500},
+                {"title": "S6", "rationale": "r6", "action": "NONE", "figure": 600}
+            ]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "More than 5 suggestions should fail")
     }
 
     @Test
     fun `rejects MOVE with from == to`() {
-        val json = """{"suggestions": [{"title": "Test", "rationale": "test", "action": "MOVE", "figure": 100, "fromCategoryId": "env-1", "toCategoryId": "env-1"}]}"""
+        val json = """
+            {"suggestions": [{"title": "Test", "rationale": "test", "action": "MOVE", "figure": 100,
+                "fromCategoryId": "env-1", "toCategoryId": "env-1"}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1"))
         assertTrue(!result.isSuccess, "MOVE with from == to should fail")
     }
@@ -125,7 +142,10 @@ class AiSuggestionParserTest {
 
     @Test
     fun `valid suggestion with MOVE action and proper ids`() {
-        val json = """{"suggestions": [{"title": "Move", "rationale": "transfer", "action": "MOVE", "figure": 250, "fromCategoryId": "env-1", "toCategoryId": "env-2"}]}"""
+        val json = """
+            {"suggestions": [{"title": "Move", "rationale": "transfer", "action": "MOVE",
+                "figure": 250, "fromCategoryId": "env-1", "toCategoryId": "env-2"}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1", "env-2"))
         assertTrue(result.isSuccess)
         val s = result.getOrNull()!![0]
@@ -134,7 +154,10 @@ class AiSuggestionParserTest {
 
     @Test
     fun `valid suggestion with COVER action`() {
-        val json = """{"suggestions": [{"title": "Cover", "rationale": "protect", "action": "COVER", "figure": 0, "categoryId": "env-1", "fromCategoryId": "env-2"}]}"""
+        val json = """
+            {"suggestions": [{"title": "Cover", "rationale": "protect", "action": "COVER",
+                "figure": 0, "categoryId": "env-1", "fromCategoryId": "env-2"}]}
+        """.trimIndent()
         val result = AiSuggestionParser.parse(json, setOf("env-1", "env-2"))
         assertTrue(result.isSuccess)
         val s = result.getOrNull()!![0]

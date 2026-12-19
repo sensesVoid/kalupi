@@ -1,101 +1,90 @@
 package id.kalupi.domain.ai
 
 import id.kalupi.model.Money
-import id.kalupi.domain.ai.LlmMessage
-import id.kalupi.domain.ai.LlmRole
 
 /**
  * Builds the [LlmMessage] payload for the AI advisor.
- * 
- * Rules embedded in the system message:
- * - Propose only; never claim to have changed anything.
- * - Never invent figures or envelope ids.
- * - Use only the ids present in the context.
- * - Amounts are integer centavos.
- * - Answer with JSON only (a `suggestions` array).
- * - Maximum 5 suggestions.
- * - No investment advice.
+ *
+ * The system message pins the rules: propose only, never invent figures or ids, integer centavos,
+ * JSON only, at most five suggestions, no investment advice.
  */
 object AiPrompt {
 
-    fun build(context: AiContext): List<LlmMessage> {
-        val envelopesSummary = context.envelopes.joinToString("\n") {
-            "id=${it.id}, name=${it.name}, available=${it.available.centavos}¢, assigned=${it.assigned.centavos}¢, activity=${it.activity.centavos}¢"
-        }
+    private const val CENTAVOS_PER_PESO = 100L
 
-        val obligationsSummary = context.obligations.joinToString("\n") {
-            "name=${it.name}, amount=${it.amount.centavos}¢, dueDay=${it.dueDay}"
-        }
+    private val SYSTEM_MESSAGE = """
+        You are a financial advisor for Kalupi. Propose budget adjustments from the given context.
 
-        val marketSummary = context.market.joinToString("\n") {
-            "name=${it.name}, unit=${it.unit}, latest=${it.latest?.centavos ?: "null"}¢, previous=${it.previous?.centavos ?: "null"}¢, stale=${it.stale}"
-        }
+        Rules:
+        - Propose only. Never claim to have changed any budget, envelope or record.
+        - Never invent figures or envelope ids. Use only the ids in the user context.
+        - Amounts are integer centavos (1 peso = 100 centavos).
+        - Answer with JSON only: one object whose single key "suggestions" holds an array of at most
+          5 suggestion objects.
+        - Each suggestion has: title, rationale, action, figure, and the ids its action needs.
+        - No investment advice ever.
+        - The deterministic financial engine is the source of truth; your output is a proposal the
+          user confirms.
 
-        val systemMessage = """
-            You are a financial advisor for Kalupi. Your task is to propose budget adjustments
-            based on the provided context.
+        Actions:
+        - NONE: no change needed.
+        - ASSIGN(categoryId, amount): assign amount centavos to the category.
+        - MOVE(fromCategoryId, toCategoryId, amount): move amount centavos between categories.
+        - COVER(categoryId, fromCategoryId): cover a shortfall in categoryId from fromCategoryId.
 
-            **Strict Rules:**
-            - Propose only. Never claim to have changed any budgets, envelopes, or records.
-            - Never invent figures or envelope ids. Use only the ids present in the user context.
-            - Amounts are integer centavos (1 peso = 100 centavos).
-            - Answer with JSON only. Output must be a JSON object with a single key "suggestions"
-              whose value is an array of suggestion objects. Maximum 5 suggestions.
-            - Each suggestion must have: title, rationale, action, figure, and optionally
-              categoryId, fromCategoryId, toCategoryId depending on the action.
-            - No investment advice ever.
-            - The deterministic financial engine is the source of truth; your suggestions are
-              proposals for user confirmation.
-
-            **Available actions:**
-            - NONE: no change needed.
-            - ASSIGN(categoryId, amount): assign amount centavos to the given category.
-            - MOVE(fromCategoryId, toCategoryId, amount): move amount centavos from one category to another.
-            - COVER(categoryId, fromCategoryId): cover a shortfall in categoryId from funds of fromCategoryId.
-
-            **JSON Schema:**
+        JSON Schema:
+        {
+          "suggestions": [
             {
-              "suggestions": [
-                {
-                  "title": "...",
-                  "rationale": "...",
-                  "action": "NONE|ASSIGN|MOVE|COVER",
-                  "figure": <int centavos>,
-                  "categoryId": "...",
-                  "fromCategoryId": "...",
-                  "toCategoryId": "..."
-                }
-              ]
+              "title": "...",
+              "rationale": "...",
+              "action": "NONE|ASSIGN|MOVE|COVER",
+              "figure": <int centavos>,
+              "categoryId": "...",
+              "fromCategoryId": "...",
+              "toCategoryId": "..."
             }
-        """.trimIndent()
+          ]
+        }
+    """.trimIndent()
 
-        val userMessage = """
-            AI Context for budget advisory:
+    fun build(context: AiContext): List<LlmMessage> = listOf(
+        LlmMessage(role = LlmRole.SYSTEM, content = SYSTEM_MESSAGE),
+        LlmMessage(role = LlmRole.USER, content = userMessage(context)),
+    )
 
-            ENVELOPES (id, name, available centavos, assigned centavos, activity centavos):
-            $envelopesSummary
-
-            READY TO ASSIGN: ${context.readyToAssign.centavos}¢ (${PesoString(context.readyToAssign)})
-            NET CASHABLE: ${context.netCashable.centavos}¢ (${PesoString(context.netCashable)})
-
-            OBLIGATIONS (name, amount centavos, dueDay):
-            $obligationsSummary
-
-            MARKET LINES (name, unit, latest centavos, previous centavos, stale):
-            $marketSummary
-
-            Please propose adjustments as JSON suggestions only. No prose, no explanations outside JSON.
-        """.trimIndent()
-
-        return listOf(
-            LlmMessage(role = LlmRole.SYSTEM, content = systemMessage),
-            LlmMessage(role = LlmRole.USER, content = userMessage)
-        )
+    private fun userMessage(context: AiContext): String = buildString {
+        appendLine("AI Context for budget advisory:")
+        appendLine()
+        appendLine("ENVELOPES (id, name, available centavos, assigned centavos, activity centavos):")
+        context.envelopes.forEach { appendLine(envelopeLine(it)) }
+        appendLine()
+        appendLine("READY TO ASSIGN: ${moneyText(context.readyToAssign)}")
+        appendLine("NET CASHABLE: ${moneyText(context.netCashable)}")
+        appendLine()
+        appendLine("OBLIGATIONS (name, amount centavos, dueDay):")
+        context.obligations.forEach { appendLine(obligationLine(it)) }
+        appendLine()
+        appendLine("MARKET LINES (name, unit, latest centavos, previous centavos, stale):")
+        context.market.forEach { appendLine(marketLine(it)) }
+        appendLine()
+        appendLine("Propose adjustments as JSON suggestions only. No prose outside the JSON.")
     }
 
-    private fun PesoString(money: Money): String {
-        val pesos = money.centavos / 100L
-        val centavos = money.centavos % 100L
-        return if (centavos == 0L) "$pesos pesos" else "$pesos.$centavos pesos"
+    private fun envelopeLine(line: EnvelopeLine): String =
+        "id=${line.id}, name=${line.name}, available=${line.available.centavos}¢, " +
+            "assigned=${line.assigned.centavos}¢, activity=${line.activity.centavos}¢"
+
+    private fun obligationLine(line: ObligationLine): String =
+        "name=${line.name}, amount=${line.amount.centavos}¢, dueDay=${line.dueDay}"
+
+    private fun marketLine(line: MarketLine): String =
+        "name=${line.name}, unit=${line.unit}, latest=${line.latest?.centavos ?: "null"}¢, " +
+            "previous=${line.previous?.centavos ?: "null"}¢, stale=${line.stale}"
+
+    private fun moneyText(money: Money): String {
+        val pesos = money.centavos / CENTAVOS_PER_PESO
+        val centavos = (money.centavos % CENTAVOS_PER_PESO).toString().padStart(2, '0')
+        return "${money.centavos}¢ ($pesos.$centavos pesos)"
     }
 }
