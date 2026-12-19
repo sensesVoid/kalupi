@@ -66,6 +66,12 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
             onValueChange = viewModel::onBaseUrl,
             label = { Text("Base URL") },
             singleLine = true,
+            isError = state.errorField == LlmSettingsErrorField.BASE_URL,
+            supportingText = if (state.errorField == LlmSettingsErrorField.BASE_URL) {
+                { Text("Enter an http(s) URL with a host") }
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -73,6 +79,12 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
             onValueChange = viewModel::onModel,
             label = { Text("Model") },
             singleLine = true,
+            isError = state.errorField == LlmSettingsErrorField.MODEL,
+            supportingText = if (state.errorField == LlmSettingsErrorField.MODEL) {
+                { Text("Model is required") }
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -82,6 +94,12 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
+            isError = state.errorField == LlmSettingsErrorField.API_KEY,
+            supportingText = if (state.errorField == LlmSettingsErrorField.API_KEY) {
+                { Text("API key is required") }
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         if (state.hasKey) {
@@ -101,7 +119,7 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
-            if (state.hasKey) {
+            if (state.isConfigured) {
                 TextButton(onClick = viewModel::clear) { Text("Clear") }
                 Spacer(Modifier.width(8.dp))
             }

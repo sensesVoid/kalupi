@@ -13,13 +13,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class LlmSettingsErrorField { BASE_URL, MODEL, API_KEY }
+
 data class LlmSettingsUiState(
     val baseUrl: String = "",
     val model: String = "",
     val apiKey: String = "",
     val hasKey: Boolean = false,
+    val isConfigured: Boolean = false,
     val error: String? = null,
-)
+    val errorField: LlmSettingsErrorField? = null,
+) {
+    // The key is a secret: it must never reach a log via toString (ruling 10).
+    override fun toString(): String =
+        "LlmSettingsUiState(baseUrl=$baseUrl, model=$model, apiKey=***, hasKey=$hasKey, " +
+            "isConfigured=$isConfigured, error=$error, errorField=$errorField)"
+}
 
 // A preset only fills the base URL; the user still picks the model and key.
 data class LlmPreset(val name: String, val baseUrl: String)
@@ -44,7 +53,7 @@ class LlmSettingsViewModel(
             repository.observe().collect { settings ->
                 _state.update { current ->
                     if (settings == null) {
-                        current.copy(hasKey = false)
+                        current.copy(hasKey = false, isConfigured = false)
                     } else {
                         // The editor shows the saved provider; the key field clears after a save.
                         current.copy(
@@ -52,7 +61,9 @@ class LlmSettingsViewModel(
                             model = settings.provider.model,
                             apiKey = "",
                             hasKey = settings.hasKey,
+                            isConfigured = true,
                             error = null,
+                            errorField = null,
                         )
                     }
                 }
@@ -65,19 +76,22 @@ class LlmSettingsViewModel(
     }
 
     fun onPreset(preset: LlmPreset) {
-        _state.update { it.copy(baseUrl = preset.baseUrl, error = null) }
+        // Custom has no URL of its own: tapping it keeps whatever is typed.
+        _state.update {
+            it.copy(baseUrl = preset.baseUrl.ifEmpty { it.baseUrl }, error = null, errorField = null)
+        }
     }
 
     fun onBaseUrl(value: String) {
-        _state.update { it.copy(baseUrl = value, error = null) }
+        _state.update { it.copy(baseUrl = value, error = null, errorField = null) }
     }
 
     fun onModel(value: String) {
-        _state.update { it.copy(model = value, error = null) }
+        _state.update { it.copy(model = value, error = null, errorField = null) }
     }
 
     fun onApiKey(value: String) {
-        _state.update { it.copy(apiKey = value, error = null) }
+        _state.update { it.copy(apiKey = value, error = null, errorField = null) }
     }
 
     fun save() {
@@ -85,11 +99,19 @@ class LlmSettingsViewModel(
         val provider = try {
             LlmProvider.create(current.baseUrl, current.model)
         } catch (e: IllegalArgumentException) {
-            _state.update { it.copy(error = e.message) }
+            // create() checks the model first, so a blank model is the culprit; otherwise the URL.
+            val field = if (current.model.isBlank()) {
+                LlmSettingsErrorField.MODEL
+            } else {
+                LlmSettingsErrorField.BASE_URL
+            }
+            _state.update { it.copy(error = e.message, errorField = field) }
             return
         }
         if (current.apiKey.isBlank()) {
-            _state.update { it.copy(error = "API key is required") }
+            _state.update {
+                it.copy(error = "API key is required", errorField = LlmSettingsErrorField.API_KEY)
+            }
             return
         }
         scope.launch {
@@ -98,7 +120,9 @@ class LlmSettingsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
-                _state.update { it.copy(error = e.message) }
+                _state.update {
+                    it.copy(error = e.message, errorField = LlmSettingsErrorField.API_KEY)
+                }
             }
         }
     }

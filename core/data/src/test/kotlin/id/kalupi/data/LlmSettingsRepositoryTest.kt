@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -74,6 +75,27 @@ class LlmSettingsRepositoryTest {
         assertNull(secretStore.get("llm_api_key"))
         assertNull(sharedPrefs.getString("base_url", null))
         assertNull(sharedPrefs.getString("model", null))
+    }
+
+    @Test
+    fun `a new repository over the same stores reads back the saved provider`() = runBlocking {
+        repository.save(LlmProvider.create("https://openrouter.ai/api/v1", "some-model"), "test-key")
+
+        val reloaded = LlmSettingsRepository(secretStore, sharedPrefs).observe().first()!!
+        assertEquals("https://openrouter.ai/api/v1", reloaded.provider.baseUrl)
+        assertEquals("some-model", reloaded.provider.model)
+        assertTrue(reloaded.hasKey)
+    }
+
+    @Test
+    fun `a blank API key is rejected and nothing is saved`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                repository.save(LlmProvider.create("https://api.openai.com/v1", "gpt-4"), "")
+            }
+        }
+        runBlocking { assertNull(repository.observe().first()) }
+        assertNull(secretStore.get("llm_api_key"))
     }
 
     @Test

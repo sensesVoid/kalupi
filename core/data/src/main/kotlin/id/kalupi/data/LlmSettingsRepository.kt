@@ -4,8 +4,9 @@ import android.content.SharedPreferences
 import id.kalupi.model.LlmProvider
 import id.kalupi.model.LlmSettings
 import id.kalupi.security.SecretStore
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private const val KEY_BASE_URL = "base_url"
 private const val KEY_MODEL = "model"
@@ -17,7 +18,7 @@ class LlmSettingsRepository(
 ) {
     private val _state = MutableStateFlow(load())
 
-    fun observe(): Flow<LlmSettings?> = _state
+    fun observe(): StateFlow<LlmSettings?> = _state.asStateFlow()
 
     suspend fun save(provider: LlmProvider, apiKey: String) {
         // Reject before writing anything, so a blank key never overwrites the stored one.
@@ -40,10 +41,14 @@ class LlmSettingsRepository(
         _state.value = null
     }
 
-    private fun load(): LlmSettings? {
-        val baseUrl = sharedPrefs.getString(KEY_BASE_URL, null) ?: return null
-        val model = sharedPrefs.getString(KEY_MODEL, null) ?: return null
-        val hasKey = secretStore.get(KEY_API_KEY) != null
-        return LlmSettings(LlmProvider(baseUrl, model), hasKey)
-    }
+    // Corrupt prefs must not crash startup: an unparseable stored provider reads as unconfigured.
+    private fun load(): LlmSettings? = runCatching {
+        val baseUrl = sharedPrefs.getString(KEY_BASE_URL, null)
+        val model = sharedPrefs.getString(KEY_MODEL, null)
+        if (baseUrl == null || model == null) {
+            null
+        } else {
+            LlmSettings(LlmProvider.create(baseUrl, model), secretStore.get(KEY_API_KEY) != null)
+        }
+    }.getOrNull()
 }
