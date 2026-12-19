@@ -14,6 +14,7 @@ import id.kalupi.domain.ai.LlmException
 import id.kalupi.domain.ai.MarketLine
 import id.kalupi.model.Allocation
 import id.kalupi.model.Money
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,6 +129,9 @@ class AiAdvisorViewModel(
         AiAdvisorState.Error(e.message ?: "AI provider error")
     } catch (e: CancellationException) {
         throw e
+    } catch (e: IOException) {
+        // Offline or unreachable: explain it instead of showing the socket message.
+        AiAdvisorState.Error("No connection to your AI provider. Check your network and try again.")
     } catch (e: Exception) {
         AiAdvisorState.Error(e.message ?: "Unexpected error during analysis")
     }

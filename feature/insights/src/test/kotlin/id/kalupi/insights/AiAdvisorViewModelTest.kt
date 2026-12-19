@@ -176,4 +176,13 @@ class AiAdvisorViewModelTest {
         } as AiAdvisorState.Error
         assertEquals("invalid key", state.message)
     }
+
+    @Test fun `an offline failure is explained instead of the socket message`() = runBlocking {
+        val viewModel = viewModel(FakeClient(failure = java.io.IOException("Unable to resolve host")))
+        viewModel.giveConsent()
+        val state = withTimeout(15_000) {
+            viewModel.state.first { it is AiAdvisorState.Error }
+        } as AiAdvisorState.Error
+        assertTrue(state.message.contains("No connection"))
+    }
 }
