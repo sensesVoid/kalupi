@@ -27,6 +27,7 @@ include(
     ":core:data",
     ":core:database",
     ":core:designsystem",
+    ":core:security",
     ":app",
     ":feature:dashboard",
     ":feature:debts",
@@ -34,4 +35,5 @@ include(
     ":feature:transactions",
     ":feature:budgets",
     ":feature:settings",
+    ":feature:insights",
 )

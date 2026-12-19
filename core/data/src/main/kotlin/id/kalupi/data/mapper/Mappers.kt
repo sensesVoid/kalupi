@@ -6,6 +6,8 @@ import id.kalupi.database.entity.BudgetPeriodEntity
 import id.kalupi.database.entity.CategoryEntity
 import id.kalupi.database.entity.DebtEntity
 import id.kalupi.database.entity.DebtPaymentEntity
+import id.kalupi.database.entity.MarketPriceEntity
+import id.kalupi.database.entity.MarketProductEntity
 import id.kalupi.database.entity.PayScheduleEntity
 import id.kalupi.database.entity.TransactionEntity
 import id.kalupi.model.Account
@@ -16,6 +18,8 @@ import id.kalupi.model.Category
 import id.kalupi.model.Debt
 import id.kalupi.model.DebtPayment
 import id.kalupi.model.EnvelopeType
+import id.kalupi.model.MarketPrice
+import id.kalupi.model.MarketProduct
 import id.kalupi.model.Money
 import id.kalupi.model.PayFrequency
 import id.kalupi.model.PaySchedule
@@ -185,4 +189,33 @@ fun DebtPaymentEntity.toDebtPayment(): DebtPayment = DebtPayment(
     interest = Money.ofCentavos(interestCentavos),
     date = LocalDate.parse(date),
     transactionId = transactionId,
+)
+
+fun MarketProduct.toEntity(): MarketProductEntity = MarketProductEntity(
+    id = id,
+    name = name,
+    category = category,
+    unit = unit,
+)
+
+fun MarketProductEntity.toMarketProduct(): MarketProduct = MarketProduct(
+    id = id,
+    name = name,
+    category = category,
+    unit = unit,
+)
+
+// The model's price carries no row id; the entity's auto-generated id is storage only.
+fun MarketPrice.toEntity(): MarketPriceEntity = MarketPriceEntity(
+    productId = productId,
+    centavos = centavos.centavos,
+    source = source,
+    observedAt = observedAt.toEpochMilli(),
+)
+
+fun MarketPriceEntity.toMarketPrice(): MarketPrice = MarketPrice(
+    productId = productId,
+    centavos = Money.ofCentavos(centavos),
+    source = source,
+    observedAt = Instant.ofEpochMilli(observedAt),
 )

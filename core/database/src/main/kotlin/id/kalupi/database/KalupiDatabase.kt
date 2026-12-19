@@ -10,6 +10,8 @@ import id.kalupi.database.dao.BudgetPeriodDao
 import id.kalupi.database.dao.CategoryDao
 import id.kalupi.database.dao.DebtDao
 import id.kalupi.database.dao.DebtPaymentDao
+import id.kalupi.database.dao.MarketPriceDao
+import id.kalupi.database.dao.MarketProductDao
 import id.kalupi.database.dao.PayScheduleDao
 import id.kalupi.database.dao.TransactionDao
 import id.kalupi.database.entity.AccountEntity
@@ -18,6 +20,8 @@ import id.kalupi.database.entity.BudgetPeriodEntity
 import id.kalupi.database.entity.CategoryEntity
 import id.kalupi.database.entity.DebtEntity
 import id.kalupi.database.entity.DebtPaymentEntity
+import id.kalupi.database.entity.MarketPriceEntity
+import id.kalupi.database.entity.MarketProductEntity
 import id.kalupi.database.entity.PayScheduleEntity
 import id.kalupi.database.entity.TransactionEntity
 
@@ -33,8 +37,10 @@ import id.kalupi.database.entity.TransactionEntity
         AllocationEntity::class,
         DebtEntity::class,
         DebtPaymentEntity::class,
+        MarketProductEntity::class,
+        MarketPriceEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class KalupiDatabase : RoomDatabase() {
@@ -54,6 +60,10 @@ abstract class KalupiDatabase : RoomDatabase() {
     abstract fun debtDao(): DebtDao
 
     abstract fun debtPaymentDao(): DebtPaymentDao
+
+    abstract fun marketProductDao(): MarketProductDao
+
+    abstract fun marketPriceDao(): MarketPriceDao
 }
 
 // v1 -> v2 adds the debt tables only; every v1 row survives untouched. The SQL must
@@ -70,5 +80,16 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE txn ADD COLUMN importBatchId TEXT")
+    }
+}
+
+// v3 -> v4 adds the market tables only; every v3 row survives untouched. The SQL must
+// match the createSql Room generates for MarketProductEntity/MarketPriceEntity (see 4.json).
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `market_product` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `unit` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `market_price` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `productId` TEXT NOT NULL, `centavos` INTEGER NOT NULL, `source` TEXT NOT NULL, `observedAt` INTEGER NOT NULL, FOREIGN KEY(`productId`) REFERENCES `market_product`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_product_name` ON `market_product` (`name`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_price_productId_observedAt` ON `market_price` (`productId` ASC, `observedAt` DESC)")
     }
 }

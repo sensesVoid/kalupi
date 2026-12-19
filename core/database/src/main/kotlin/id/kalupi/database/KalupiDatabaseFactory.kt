@@ -7,6 +7,6 @@ import androidx.room.Room
 object KalupiDatabaseFactory {
     fun create(context: Context): KalupiDatabase =
         Room.databaseBuilder(context, KalupiDatabase::class.java, "kalupi.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 }

@@ -36,6 +36,8 @@ import id.kalupi.budgets.PlanRoute
 import id.kalupi.budgets.PlanViewModel
 import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.dashboard.HomeViewModel
+import id.kalupi.insights.AiAdvisorViewModel
+import id.kalupi.insights.InsightsScreen
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
@@ -49,6 +51,7 @@ import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ImportRoute
 import id.kalupi.settings.ImportViewModel
+import id.kalupi.settings.MarketPricesViewModel
 import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
 import id.kalupi.transactions.ActivityRoute
@@ -148,14 +151,31 @@ fun KalupiApp(container: AppContainer) {
                         onOpenGoals = { navController.navigate(GOALS_ROUTE) },
                     )
                 }
-                composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
+                composable(Destination.INSIGHTS.route) {
+                    val insightsViewModel = remember {
+                        AiAdvisorViewModel(
+                            budgetRepository = container.budgetRepository,
+                            marketRepository = container.marketRepository,
+                            periodRepository = container.periodRepository,
+                            llmClientProvider = { container.llmClientFactory.create() },
+                            scope = container.scope,
+                        )
+                    }
+                    InsightsScreen(
+                        viewModel = insightsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 composable(SETTINGS_ROUTE) {
                     val accountRepository = container.accountRepository
                     val budgetRepository = container.budgetRepository
+                    val llmSettingsRepository = container.llmSettingsRepository
                     SettingsRoute(
                         accounts = remember { AccountsViewModel(accountRepository) },
                         categories = remember { CategoriesViewModel(budgetRepository) },
                         schedule = remember { ScheduleViewModel(budgetRepository) },
+                        llmSettingsRepository = llmSettingsRepository,
+                        marketPrices = remember { MarketPricesViewModel(container.marketRepository) },
                         onImport = { navController.navigate(IMPORT_ROUTE) },
                     )
                 }
@@ -217,12 +237,6 @@ fun KalupiApp(container: AppContainer) {
             )
         }
     }
-}
-
-// shortcut: placeholder tab, replace with :feature:insights in Plan 4.
-@Composable
-private fun InsightsPlaceholder() {
-    Text("Insights arrive in Plan 4", Modifier.padding(24.dp))
 }
 
 private fun Destination.icon(): ImageVector = when (this) {
