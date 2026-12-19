@@ -28,7 +28,7 @@ class AiAdvisorViewModel(
     private val budgetRepository: BudgetRepository,
     private val marketRepository: MarketRepository,
     private val periodRepository: PeriodRepository,
-    private val llmClientFactory: LlmClientFactory,
+    private val llmClientProvider: () -> id.kalupi.domain.ai.LlmClient?,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<AiAdvisorState>(AiAdvisorState.Idle)
@@ -52,7 +52,7 @@ class AiAdvisorViewModel(
     /** Starts the analysis flow. */
     fun analyze() {
         // 1️⃣ No client configured → explain setup
-        val client = llmClientFactory.create()
+        val client = llmClientProvider()
         if (client == null) {
             _state.value = AiAdvisorState.SetupNeeded(
                 "Configure an AI provider in Settings > AI provider first"

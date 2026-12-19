@@ -4,11 +4,11 @@ import id.kalupi.domain.ai.LlmClient
 import id.kalupi.model.LlmProvider
 import id.kalupi.security.SecretStore
 
-open class LlmClientFactory(
+class LlmClientFactory(
     private val settingsRepository: id.kalupi.data.LlmSettingsRepository,
     private val secretStore: SecretStore,
 ) {
-    open fun create(): LlmClient? {
+    fun create(): LlmClient? {
         val settings = settingsRepository.observe().value
         when (settings) {
             null -> return null
