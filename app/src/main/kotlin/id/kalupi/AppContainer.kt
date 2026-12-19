@@ -7,14 +7,17 @@ import id.kalupi.data.BudgetRepository
 import id.kalupi.data.DebtRepository
 import id.kalupi.data.PeriodRepository
 import id.kalupi.data.TransactionRepository
+import id.kalupi.data.LlmSettingsRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.KalupiDatabaseFactory
+import id.kalupi.security.SecretStore
 import java.time.Instant
 import java.time.LocalDate
 
 // The whole object graph. One database instance, shared by every repository.
 class AppContainer(context: Context) {
     private val database: KalupiDatabase = KalupiDatabaseFactory.create(context)
+    private val secretStore: SecretStore = SecretStore(context)
 
     val accountRepository = AccountRepository(database.accountDao())
     val periodRepository = PeriodRepository(database)
@@ -33,6 +36,10 @@ class AppContainer(context: Context) {
         database,
     )
     val importRepository = ImportRepository(database)
+    val llmSettingsRepository = LlmSettingsRepository(
+        secretStore = secretStore,
+        sharedPrefs = context.getSharedPreferences("kalupi_llm", Context.MODE_PRIVATE),
+    )
     val today: () -> LocalDate = { LocalDate.now() }
     val now: () -> Instant = { Instant.now() }
 }

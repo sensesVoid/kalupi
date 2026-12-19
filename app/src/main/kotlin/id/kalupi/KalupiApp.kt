@@ -152,10 +152,12 @@ fun KalupiApp(container: AppContainer) {
                 composable(SETTINGS_ROUTE) {
                     val accountRepository = container.accountRepository
                     val budgetRepository = container.budgetRepository
+                    val llmSettingsRepository = container.llmSettingsRepository
                     SettingsRoute(
                         accounts = remember { AccountsViewModel(accountRepository) },
                         categories = remember { CategoriesViewModel(budgetRepository) },
                         schedule = remember { ScheduleViewModel(budgetRepository) },
+                        llmSettingsRepository = llmSettingsRepository,
                         onImport = { navController.navigate(IMPORT_ROUTE) },
                     )
                 }

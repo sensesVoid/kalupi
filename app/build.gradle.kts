@@ -47,6 +47,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.database)
     implementation(projects.core.designsystem)
+    implementation(projects.core.security)
     implementation(projects.feature.dashboard)
     implementation(projects.feature.transactions)
     implementation(projects.feature.budgets)
