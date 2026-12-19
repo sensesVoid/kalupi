@@ -18,6 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.runner.RunWith
@@ -52,6 +53,10 @@ class LlmClientsTest {
 
     private fun geminiClient(): GeminiClient =
         GeminiClient(LlmProvider.create(localBaseUrl, "gemini-test-model"), API_KEY)
+
+    // A port nothing listens on: bind ephemeral, then close so connections are refused.
+    private fun refusedPort(): Int =
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
 
     @Test
     fun `openai completion content is parsed`() = runBlocking {
@@ -93,22 +98,92 @@ class LlmClientsTest {
     }
 
     @Test
-    fun `openai 401 throws LlmException with the status and the provider message`() {
+    fun `openai 401 throws LlmException with the status and the redacted provider message`() {
         server.nextStatus = 401
-        server.nextBody = """{"error":{"message":"Incorrect API key provided.","type":"invalid_request_error"}}"""
+        server.nextBody = """{"error":{"message":"Incorrect API key provided: test-key.","type":"invalid_request_error"}}"""
         val thrown = assertThrows(LlmException::class.java) {
             runBlocking { openAiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
         }
         assertEquals(401, thrown.status)
-        assertEquals("Incorrect API key provided.", thrown.message)
+        assertEquals("Incorrect API key provided: ***.", thrown.message)
+        assertFalse(thrown.message.orEmpty().contains(API_KEY), "exception message leaked the key: ${thrown.message}")
     }
 
     @Test
-    fun `openai malformed success body throws LlmException`() {
+    fun `openai malformed success body throws LlmException carrying the status`() {
         server.nextBody = "not json"
         val thrown = assertThrows(LlmException::class.java) {
             runBlocking { openAiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
         }
+        assertEquals(200, thrown.status)
+        assertTrue(thrown.message.orEmpty().contains("unreadable"), "message was: ${thrown.message}")
+    }
+
+    @Test
+    fun `openai redirect is not followed and surfaces as LlmException 307`() {
+        val target = FakeProviderServer()
+        try {
+            server.nextStatus = 307
+            server.nextLocation = "http://127.0.0.1:${target.port}/chat/completions"
+            val thrown = assertThrows(LlmException::class.java) {
+                runBlocking { openAiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
+            }
+            assertEquals(307, thrown.status)
+            assertEquals(0, target.requestCount)
+            assertNull(target.lastMethod)
+        } finally {
+            target.close()
+        }
+    }
+
+    @Test
+    fun `openai string-shaped error body is used as the message`() {
+        server.nextStatus = 404
+        server.nextBody = """{"error":"model 'x' not found"}"""
+        val thrown = assertThrows(LlmException::class.java) {
+            runBlocking { openAiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
+        }
+        assertEquals(404, thrown.status)
+        assertEquals("model 'x' not found", thrown.message)
+    }
+
+    @Test
+    fun `openai non-2xx without a json error body falls back to the status line`() {
+        server.nextStatus = 500
+        server.nextBody = "boom"
+        val thrown = assertThrows(LlmException::class.java) {
+            runBlocking { openAiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
+        }
+        assertEquals(500, thrown.status)
+        assertTrue(
+            thrown.message.orEmpty().contains("Internal Server Error"),
+            "message was: ${thrown.message}",
+        )
+    }
+
+    @Test
+    fun `openai connection refused throws LlmException with null status and a readable message`() {
+        val client = OpenAiCompatibleClient(
+            LlmProvider.create("http://127.0.0.1:${refusedPort()}", "test-model"),
+            API_KEY,
+        )
+        val thrown = assertThrows(LlmException::class.java) {
+            runBlocking { client.complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
+        }
+        assertNull(thrown.status)
+        assertTrue(
+            thrown.message.orEmpty().contains("request to the provider failed"),
+            "message was: ${thrown.message}",
+        )
+    }
+
+    @Test
+    fun `openai oversize response body is unreadable`() {
+        server.nextBody = "{\"choices\":[{\"message\":{\"content\":\"" + "x".repeat(1_048_577) + "\"}}]}"
+        val thrown = assertThrows(LlmException::class.java) {
+            runBlocking { openAiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
+        }
+        assertEquals(200, thrown.status)
         assertTrue(thrown.message.orEmpty().contains("unreadable"), "message was: ${thrown.message}")
     }
 
@@ -156,23 +231,81 @@ class LlmClientsTest {
     }
 
     @Test
-    fun `gemini 401 throws LlmException with the status and the provider message`() {
+    fun `gemini 401 throws LlmException with the status and the redacted provider message`() {
         server.nextStatus = 401
-        server.nextBody = """{"error":{"code":401,"message":"API key not valid.","status":"UNAUTHENTICATED"}}"""
+        server.nextBody = """{"error":{"code":401,"message":"API key test-key not valid.","status":"UNAUTHENTICATED"}}"""
         val thrown = assertThrows(LlmException::class.java) {
             runBlocking { geminiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
         }
         assertEquals(401, thrown.status)
-        assertEquals("API key not valid.", thrown.message)
+        assertEquals("API key *** not valid.", thrown.message)
+        assertFalse(thrown.message.orEmpty().contains(API_KEY), "exception message leaked the key: ${thrown.message}")
     }
 
     @Test
-    fun `gemini malformed success body throws LlmException`() {
+    fun `gemini malformed success body throws LlmException carrying the status`() {
         server.nextBody = "{}"
         val thrown = assertThrows(LlmException::class.java) {
             runBlocking { geminiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
         }
+        assertEquals(200, thrown.status)
         assertTrue(thrown.message.orEmpty().contains("unreadable"), "message was: ${thrown.message}")
+    }
+
+    @Test
+    fun `gemini redirect is not followed and surfaces as LlmException 307`() {
+        val target = FakeProviderServer()
+        try {
+            server.nextStatus = 307
+            server.nextLocation = "http://127.0.0.1:${target.port}/v1beta/models/gemini-test-model:generateContent"
+            val thrown = assertThrows(LlmException::class.java) {
+                runBlocking { geminiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi"))) }
+            }
+            assertEquals(307, thrown.status)
+            assertEquals(0, target.requestCount)
+            assertNull(target.lastMethod)
+        } finally {
+            target.close()
+        }
+    }
+
+    @Test
+    fun `gemini concatenates every text part`() = runBlocking {
+        server.nextBody =
+            """{"candidates":[{"content":{"role":"model","parts":[{"text":"Hello "},""" +
+                """{"inlineData":{"mimeType":"image/png","data":"xx"}},{"text":"world"}]}}]}"""
+        val reply = geminiClient().complete(listOf(LlmMessage(LlmRole.USER, "hi")))
+        assertEquals("Hello world", reply)
+    }
+
+    @Test
+    fun `gemini model segment is url-encoded in the path`() = runBlocking {
+        server.nextBody = SUCCESS_GEMINI
+        val client = GeminiClient(LlmProvider.create(localBaseUrl, "gemini/test model"), API_KEY)
+        client.complete(listOf(LlmMessage(LlmRole.USER, "hi")))
+        assertEquals("/v1beta/models/gemini%2Ftest%20model:generateContent", server.lastPath)
+    }
+
+    @Test
+    fun `gemini with only a system message sends it as the single user turn`() = runBlocking {
+        server.nextBody = SUCCESS_GEMINI
+        geminiClient().complete(listOf(LlmMessage(LlmRole.SYSTEM, "Be terse.")))
+        val contents = JSONObject(server.lastRequestBody!!).getJSONArray("contents")
+        assertEquals(1, contents.length())
+        assertEquals("user", contents.getJSONObject(0).getString("role"))
+        val text = contents.getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text")
+        assertTrue(text.contains("System instructions:"), "turn was: $text")
+        assertTrue(text.contains("Be terse."))
+    }
+
+    @Test
+    fun `gemini empty message list fails typed without a request`() {
+        val thrown = assertThrows(LlmException::class.java) {
+            runBlocking { geminiClient().complete(emptyList()) }
+        }
+        assertNull(thrown.status)
+        assertTrue(thrown.message.orEmpty().contains("no messages"), "message was: ${thrown.message}")
+        assertNull(server.lastMethod)
     }
 
     // One request at a time is all these tests make; header names are stored lowercased.
@@ -187,6 +320,12 @@ class LlmClientsTest {
 
         @Volatile
         var nextBody = ""
+
+        @Volatile
+        var nextLocation: String? = null
+
+        @Volatile
+        var requestCount = 0
 
         @Volatile
         var lastMethod: String? = null
@@ -222,6 +361,7 @@ class LlmClientsTest {
         }
 
         private fun handle(connection: Socket) {
+            requestCount++
             connection.use { conn ->
                 val raw = conn.getInputStream()
                 val headerText = readHeaders(raw)
@@ -250,7 +390,10 @@ class LlmClientsTest {
                 val response = nextBody.toByteArray(Charsets.UTF_8)
                 val reason = when (nextStatus) {
                     200 -> "OK"
+                    307 -> "Temporary Redirect"
                     401 -> "Unauthorized"
+                    404 -> "Not Found"
+                    500 -> "Internal Server Error"
                     else -> "Error"
                 }
                 val out = conn.getOutputStream()
@@ -259,7 +402,9 @@ class LlmClientsTest {
                         "HTTP/1.1 $nextStatus $reason\r\n" +
                             "Content-Type: application/json\r\n" +
                             "Content-Length: ${response.size}\r\n" +
-                            "Connection: close\r\n\r\n"
+                            "Connection: close\r\n" +
+                            (nextLocation?.let { "Location: $it\r\n" } ?: "") +
+                            "\r\n"
                         ).toByteArray(Charsets.UTF_8),
                 )
                 out.write(response)
