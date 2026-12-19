@@ -52,6 +52,22 @@ class MigrationTest {
         upgraded.close()
     }
 
+    @Test
+    fun `the quarantine tables migrate from version four`() {
+        val migrated = helper.createDatabase(TEST_DB, 4)
+        migrated.execSQL(
+            "INSERT INTO account (id, name, type, openingBalanceCentavos, debtId, archived) " +
+                "VALUES ('cash', 'Cash', 'CASH', 500000, NULL, 0)",
+        )
+        migrated.close()
+
+        val upgraded = helper.runMigrationsAndValidate(TEST_DB, 5, true, MIGRATION_4_5)
+        assertEquals(1, upgraded.count("SELECT COUNT(*) FROM account"))
+        assertEquals(0, upgraded.count("SELECT COUNT(*) FROM quarantine"))
+        assertEquals(0, upgraded.count("SELECT COUNT(*) FROM merchant_rule"))
+        upgraded.close()
+    }
+
     private fun androidx.sqlite.db.SupportSQLiteDatabase.count(sql: String): Int =
         query(sql).use { cursor ->
             cursor.moveToFirst()
