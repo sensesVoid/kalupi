@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import id.kalupi.data.LlmSettingsRepository
 
-private enum class SettingsPane { HUB, ACCOUNTS, CATEGORIES, SCHEDULE, AI_PROVIDER }
+private enum class SettingsPane { HUB, ACCOUNTS, CATEGORIES, SCHEDULE, AI_PROVIDER, MARKET_PRICES }
 
 @Composable
 fun SettingsRoute(
@@ -26,6 +26,7 @@ fun SettingsRoute(
     categories: CategoriesViewModel,
     schedule: ScheduleViewModel,
     llmSettingsRepository: LlmSettingsRepository,
+    marketPrices: MarketPricesViewModel,
     onImport: () -> Unit,
 ) {
     var pane by remember { mutableStateOf(SettingsPane.HUB) }
@@ -37,6 +38,7 @@ fun SettingsRoute(
             onSchedule = { pane = SettingsPane.SCHEDULE },
             onImport = onImport,
             onAiProvider = { pane = SettingsPane.AI_PROVIDER },
+            onMarketPrices = { pane = SettingsPane.MARKET_PRICES },
         )
         SettingsPane.ACCOUNTS -> AccountsScreen(accounts) { pane = SettingsPane.HUB }
         SettingsPane.CATEGORIES -> CategoriesScreen(categories) { pane = SettingsPane.HUB }
@@ -45,6 +47,7 @@ fun SettingsRoute(
             viewModel = remember(llmSettingsRepository) { LlmSettingsViewModel(llmSettingsRepository) },
             onBack = { pane = SettingsPane.HUB },
         )
+        SettingsPane.MARKET_PRICES -> MarketPricesScreen(marketPrices) { pane = SettingsPane.HUB }
     }
 }
 
@@ -55,6 +58,7 @@ private fun SettingsHub(
     onSchedule: () -> Unit,
     onImport: () -> Unit,
     onAiProvider: () -> Unit,
+    onMarketPrices: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(vertical = 16.dp)) {
         Text(
@@ -90,6 +94,12 @@ private fun SettingsHub(
             headlineContent = { Text("AI provider") },
             supportingContent = { Text("Bring your own key for the AI advisor") },
             modifier = Modifier.fillMaxWidth().clickable(onClick = onAiProvider),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Market prices") },
+            supportingContent = { Text("Your grocery basket and the prices you observe") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onMarketPrices),
         )
         HorizontalDivider()
     }

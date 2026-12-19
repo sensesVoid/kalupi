@@ -8,6 +8,7 @@ import id.kalupi.data.DebtRepository
 import id.kalupi.data.PeriodRepository
 import id.kalupi.data.TransactionRepository
 import id.kalupi.data.LlmSettingsRepository
+import id.kalupi.data.MarketRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.KalupiDatabaseFactory
 import id.kalupi.security.SecretStore
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
         database,
     )
     val importRepository = ImportRepository(database)
+    val marketRepository = MarketRepository(database.marketProductDao(), database.marketPriceDao())
     val llmSettingsRepository = LlmSettingsRepository(
         secretStore = secretStore,
         sharedPrefs = context.getSharedPreferences("kalupi_llm", Context.MODE_PRIVATE),

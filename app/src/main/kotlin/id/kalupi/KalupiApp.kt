@@ -49,6 +49,7 @@ import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ImportRoute
 import id.kalupi.settings.ImportViewModel
+import id.kalupi.settings.MarketPricesViewModel
 import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
 import id.kalupi.transactions.ActivityRoute
@@ -158,6 +159,7 @@ fun KalupiApp(container: AppContainer) {
                         categories = remember { CategoriesViewModel(budgetRepository) },
                         schedule = remember { ScheduleViewModel(budgetRepository) },
                         llmSettingsRepository = llmSettingsRepository,
+                        marketPrices = remember { MarketPricesViewModel(container.marketRepository) },
                         onImport = { navController.navigate(IMPORT_ROUTE) },
                     )
                 }
