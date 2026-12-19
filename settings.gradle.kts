@@ -35,4 +35,5 @@ include(
     ":feature:transactions",
     ":feature:budgets",
     ":feature:settings",
+    ":feature:insights",
 )

@@ -12,15 +12,15 @@ private const val KEY_BASE_URL = "base_url"
 private const val KEY_MODEL = "model"
 private const val KEY_API_KEY = "llm_api_key"
 
-class LlmSettingsRepository(
+open class LlmSettingsRepository(
     private val secretStore: SecretStore,
     private val sharedPrefs: SharedPreferences,
 ) {
     private val _state = MutableStateFlow(load())
 
-    fun observe(): StateFlow<LlmSettings?> = _state.asStateFlow()
+    open fun observe(): StateFlow<LlmSettings?> = _state.asStateFlow()
 
-    suspend fun save(provider: LlmProvider, apiKey: String) {
+    open suspend fun save(provider: LlmProvider, apiKey: String) {
         // Reject before writing anything, so a blank key never overwrites the stored one.
         require(apiKey.isNotBlank()) { "API key is required" }
         sharedPrefs.edit()
@@ -31,7 +31,7 @@ class LlmSettingsRepository(
         _state.value = LlmSettings(provider, hasKey = true)
     }
 
-    suspend fun clear() {
+    open suspend fun clear() {
         sharedPrefs.edit()
             .remove(KEY_BASE_URL)
             .remove(KEY_MODEL)
