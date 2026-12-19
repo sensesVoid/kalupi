@@ -54,6 +54,7 @@ dependencies {
     implementation(projects.feature.settings)
     implementation(projects.feature.debts)
     implementation(projects.feature.goals)
+    implementation(projects.feature.insights)
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.platform.launcher)

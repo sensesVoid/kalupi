@@ -36,6 +36,8 @@ import id.kalupi.budgets.PlanRoute
 import id.kalupi.budgets.PlanViewModel
 import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.dashboard.HomeViewModel
+import id.kalupi.insights.AiAdvisorViewModel
+import id.kalupi.insights.InsightsScreen
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
@@ -149,7 +151,21 @@ fun KalupiApp(container: AppContainer) {
                         onOpenGoals = { navController.navigate(GOALS_ROUTE) },
                     )
                 }
-                composable(Destination.INSIGHTS.route) { InsightsPlaceholder() }
+                composable(Destination.INSIGHTS.route) {
+                    val insightsViewModel = remember {
+                        AiAdvisorViewModel(
+                            budgetRepository = container.budgetRepository,
+                            marketRepository = container.marketRepository,
+                            periodRepository = container.periodRepository,
+                            llmClientProvider = { container.llmClientFactory.create() },
+                            scope = container.scope,
+                        )
+                    }
+                    InsightsScreen(
+                        viewModel = insightsViewModel,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 composable(SETTINGS_ROUTE) {
                     val accountRepository = container.accountRepository
                     val budgetRepository = container.budgetRepository
@@ -221,12 +237,6 @@ fun KalupiApp(container: AppContainer) {
             )
         }
     }
-}
-
-// shortcut: placeholder tab, replace with :feature:insights in Plan 4.
-@Composable
-private fun InsightsPlaceholder() {
-    Text("Insights arrive in Plan 4", Modifier.padding(24.dp))
 }
 
 private fun Destination.icon(): ImageVector = when (this) {
