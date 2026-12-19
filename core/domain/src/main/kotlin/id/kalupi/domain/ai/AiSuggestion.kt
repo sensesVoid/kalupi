@@ -74,7 +74,7 @@ object AiSuggestionParser {
             // Find the closing triple backticks in the remaining input
             var tripleIdx = input.lastIndexOf("```")
             if (tripleIdx >= 0) {
-                input = input.substring(0, tripleIdx)
+                input = input.substring(i, tripleIdx)
             }
             else {
                 // No closing fence – keep from i onwards (after optional language tag)
