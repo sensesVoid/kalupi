@@ -22,7 +22,7 @@ class KalupiNotificationListener : NotificationListenerService() {
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-        val now = Instant.now()
+        val now = Instant.ofEpochMilli(sbn.postTime)
         val candidate = handleNotification(sbn.packageName, title, text, now) ?: return
         val container = (application as KalupiApplication).container
         markListenerSeen(applicationContext, now)

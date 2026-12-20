@@ -35,10 +35,10 @@ object PaydayCrunchRule : InsightRule {
         val dailyAverage = snapshot.trailingDailyAverage
         // shortcut: a zero trailing average gives no measurable runway, so it never warns.
         val hasBaseline = dailyAverage > Money.ZERO
-        // Prefer obligations due within the 7-day runway window; fall back to
-        // obligations before next payday when the snapshot has no date info (e.g. tests).
-        val hasObligations = snapshot.obligationsDueWithinRunway > Money.ZERO ||
-            snapshot.obligationsBeforeNextPayday > Money.ZERO
+        // Only obligations actually due inside the 7-day window count: a bill due in three
+        // weeks does not make the runway urgent.
+        val dueWithinRunway = snapshot.obligationsDueWithinRunway
+        val hasObligations = dueWithinRunway > Money.ZERO
         // Runway under RUNWAY_DAYS days, compared by multiplication so money is never divided.
         val underLimit = hasBaseline && snapshot.spendable < dailyAverage * RUNWAY_DAYS
         val fires = hasBaseline && hasObligations && underLimit
@@ -59,7 +59,7 @@ object PaydayCrunchRule : InsightRule {
                     "Spendable: ${formatMoney(snapshot.spendable)}",
                     "Trailing daily average: ${formatMoney(snapshot.trailingDailyAverage)}",
                     "Estimated runway: $runwayDays days",
-                    "Obligations due within 7 days: ${formatMoney(snapshot.obligationsDueWithinRunway)}",
+                    "Obligations due within 7 days: ${formatMoney(dueWithinRunway)}",
                 ),
                 confidence = Confidence.HIGH,
             )
@@ -123,6 +123,8 @@ object CategoryDriftRule : InsightRule {
                     "${history.name} this month: ${formatMoney(current)}",
                     "Prior ${priorMonths.size}-month average: ${formatMoney(average)}",
                     "Increase: ${formatMoney(increase)}",
+                    "Threshold: over ${DRIFT_NUMERATOR * 100 / DRIFT_DENOMINATOR - 100}% above the prior-month average",
+                    "Threshold: increase over ${formatMoney(Money.ofCentavos(MIN_INCREASE_CENTAVOS))}",
                 ),
                 confidence = confidence,
             )

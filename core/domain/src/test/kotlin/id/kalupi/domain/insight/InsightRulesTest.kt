@@ -363,6 +363,7 @@ class InsightRulesTest {
         nextPayday = nextPayday,
         trailingDailyAverage = trailingDailyAverage,
         envelopeBalance = envelopeBalance,
+        obligationsDueWithinRunway = obligations,
     )
 
     private fun history(
