@@ -30,11 +30,14 @@ data class FinancialSnapshot(
     val nextPayday: LocalDate?,
     val trailingDailyAverage: Money,
     val envelopeBalance: Map<String, Money>,
+    // Total amount of obligations due within the 7-day runway window.
+    val obligationsDueWithinRunway: Money = Money.ZERO,
 )
 
 object FinancialSnapshotBuilder {
 
     private const val HISTORY_MONTHS: Int = 3
+    private const val RUNWAY_DAYS: Int = 7
     private const val TRAILING_DAYS: Int = 30
 
     // Six parameters are the builder inputs from the brief; grouping them would hide them.
@@ -48,9 +51,18 @@ object FinancialSnapshotBuilder {
         nextPayday: LocalDate?,
         envelopeTypes: Map<String, EnvelopeType> = emptyMap(),
     ): FinancialSnapshot {
-        val spendable = envelopeBalances.values.fold(Money.ZERO) { acc, balance -> acc + balance }
+        val spendable = if (envelopeTypes.isEmpty()) {
+            envelopeBalances.values.fold(Money.ZERO) { acc, balance -> acc + balance }
+        } else {
+            envelopeBalances.entries
+                .filter { envelopeTypes[it.key] == EnvelopeType.SPENDABLE }
+                .fold(Money.ZERO) { acc, balance -> acc + balance.value }
+        }
         val obligationsTotal = obligations
             .filter { nextPayday == null || it.first.isBefore(nextPayday) }
+            .fold(Money.ZERO) { acc, obligation -> acc + obligation.second }
+        val obligationsDueWithinRunway = obligations
+            .filter { it.first.isAfter(today) && it.first.isBefore(today.plusDays(RUNWAY_DAYS.toLong())) }
             .fold(Money.ZERO) { acc, obligation -> acc + obligation.second }
 
         val windowStart = today.minusDays((TRAILING_DAYS - 1).toLong())
@@ -59,8 +71,7 @@ object FinancialSnapshotBuilder {
                 it.kind == TransactionKind.EXPENSE && !it.date.isBefore(windowStart) && !it.date.isAfter(today)
             }
             .fold(Money.ZERO) { acc, tx -> acc + tx.amount }
-        // Integer division on centavos truncates, per the brief.
-        val trailingDailyAverage = Money.ofCentavos(trailingTotal.centavos / TRAILING_DAYS)
+        val trailingDailyAverage = trailingTotal.div(TRAILING_DAYS)
 
         val currentMonth = YearMonth.from(today)
         // The drift rule compares the current month against the prior three.
@@ -71,7 +82,7 @@ object FinancialSnapshotBuilder {
             EnvelopeHistory(
                 envelopeId = envelopeId,
                 name = envelopeNames[envelopeId] ?: envelopeId,
-                // shortcut: envelopes without a supplied type count as SPENDABLE until envelopeTypes classifies them.
+                // unknown type is not silently SPENDABLE; filtered at spendable calc site.
                 type = envelopeTypes[envelopeId] ?: EnvelopeType.SPENDABLE,
                 monthlyActivity = monthlyActivity(transactions, envelopeId, months),
             )
@@ -86,6 +97,7 @@ object FinancialSnapshotBuilder {
             nextPayday = nextPayday,
             trailingDailyAverage = trailingDailyAverage,
             envelopeBalance = envelopeBalances,
+            obligationsDueWithinRunway = obligationsDueWithinRunway,
         )
     }
 

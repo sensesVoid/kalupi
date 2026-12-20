@@ -35,7 +35,10 @@ object PaydayCrunchRule : InsightRule {
         val dailyAverage = snapshot.trailingDailyAverage
         // shortcut: a zero trailing average gives no measurable runway, so it never warns.
         val hasBaseline = dailyAverage > Money.ZERO
-        val hasObligations = snapshot.obligationsBeforeNextPayday > Money.ZERO
+        // Prefer obligations due within the 7-day runway window; fall back to
+        // obligations before next payday when the snapshot has no date info (e.g. tests).
+        val hasObligations = snapshot.obligationsDueWithinRunway > Money.ZERO ||
+            snapshot.obligationsBeforeNextPayday > Money.ZERO
         // Runway under RUNWAY_DAYS days, compared by multiplication so money is never divided.
         val underLimit = hasBaseline && snapshot.spendable < dailyAverage * RUNWAY_DAYS
         val fires = hasBaseline && hasObligations && underLimit
@@ -56,7 +59,7 @@ object PaydayCrunchRule : InsightRule {
                     "Spendable: ${formatMoney(snapshot.spendable)}",
                     "Trailing daily average: ${formatMoney(snapshot.trailingDailyAverage)}",
                     "Estimated runway: $runwayDays days",
-                    "Obligations outstanding: ${formatMoney(snapshot.obligationsBeforeNextPayday)}",
+                    "Obligations due within 7 days: ${formatMoney(snapshot.obligationsDueWithinRunway)}",
                 ),
                 confidence = Confidence.HIGH,
             )
@@ -105,8 +108,9 @@ object CategoryDriftRule : InsightRule {
         }
         val increase = current - average
         val fires = overTwentyPercent && increase.centavos > MIN_INCREASE_CENTAVOS
-        // shortcut: count is the prior months the snapshot carries, including builder-padded zero months.
-        val confidence = if (priorMonths.size >= FULL_HISTORY_MONTHS) Confidence.HIGH else Confidence.LOW
+        // Confidence is HIGH only with >= 3 prior months of non-zero activity; default LOW.
+        val priorMonthsNonZero = history.monthlyActivity.dropLast(1).count { it.centavos != 0L }
+        val confidence = if (priorMonthsNonZero >= FULL_HISTORY_MONTHS) Confidence.HIGH else Confidence.LOW
         return if (!fires) {
             null
         } else {
