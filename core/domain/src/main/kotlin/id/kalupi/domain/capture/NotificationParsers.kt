@@ -44,29 +44,20 @@ object NotificationParsers {
         }
     }
 
-    /** Extract merchant text after the last "to " or "at " in the text.
+    /** Extract merchant text after the last "to " or "at ", keeping the original case.
      *  Returns trimmed merchant string, or empty if not found. */
     private fun extractMerchant(text: String): String {
         val lower = text.lowercase()
-        val toIndex = lastIndexOfSafe(lower, "to ")
-        val atIndex = lastIndexOfSafe(lower, "at ")
+        val toIndex = lower.lastIndexOf("to ")
+        val atIndex = lower.lastIndexOf("at ")
 
-        var merchantStart = -1
-        if (toIndex >= 0 && (atIndex < 0 || toIndex >= atIndex)) {
-            merchantStart = toIndex + PREFIX_LENGTH
-        } else if (atIndex >= 0) {
-            merchantStart = atIndex + PREFIX_LENGTH
+        val merchantStart = when {
+            toIndex >= 0 && (atIndex < 0 || toIndex >= atIndex) -> toIndex + PREFIX_LENGTH
+            atIndex >= 0 -> atIndex + PREFIX_LENGTH
+            else -> -1
         }
 
-        return if (merchantStart >= 0 && merchantStart <= text.length) {
-            text.substring(merchantStart).trim()
-        } else {
-            ""
-        }
-    }
-
-    private fun lastIndexOfSafe(text: String, substr: String): Int {
-        return text.lastIndexOf(substr)
+        return if (merchantStart in 0..text.length) text.substring(merchantStart).trim() else ""
     }
 
     /** Check if the notification text is a received‑money message that should be ignored. */
@@ -83,13 +74,14 @@ object NotificationParsers {
         override val packages: Set<String> = setOf("com.globe.gcash.android")
 
         override fun parse(title: String, text: String): ParsedNotification? {
-            val combined = "$title $text".lowercase()
+            val raw = "$title $text"
+            val combined = raw.lowercase()
             var result: ParsedNotification? = null
 
             if (!isReceivedMoney(combined)) {
                 val amount = extractAmount(combined)
                 if (amount != null) {
-                    val merchant = extractMerchant(combined)
+                    val merchant = extractMerchant(raw)
                     if (merchant.isNotEmpty()) {
                         result = ParsedNotification(amount, merchant)
                     }
@@ -105,13 +97,14 @@ object NotificationParsers {
         override val packages: Set<String> = setOf("com.paymaya")
 
         override fun parse(title: String, text: String): ParsedNotification? {
-            val combined = "$title $text".lowercase()
+            val raw = "$title $text"
+            val combined = raw.lowercase()
             var result: ParsedNotification? = null
 
             if (!isReceivedMoney(combined)) {
                 val amount = extractAmount(combined)
                 if (amount != null) {
-                    val merchant = extractMerchant(combined)
+                    val merchant = extractMerchant(raw)
                     if (merchant.isNotEmpty()) {
                         result = ParsedNotification(amount, merchant)
                     }
@@ -134,13 +127,14 @@ object NotificationParsers {
             )
 
         override fun parse(title: String, text: String): ParsedNotification? {
-            val combined = "$title $text".lowercase()
+            val raw = "$title $text"
+            val combined = raw.lowercase()
             var result: ParsedNotification? = null
 
             if (!isReceivedMoney(combined)) {
                 val amount = extractAmount(combined)
                 if (amount != null) {
-                    val merchant = extractMerchant(combined)
+                    val merchant = extractMerchant(raw)
                     if (merchant.isNotEmpty()) {
                         result = ParsedNotification(amount, merchant)
                     }
