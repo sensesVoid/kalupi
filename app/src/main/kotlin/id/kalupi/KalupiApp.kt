@@ -1,6 +1,8 @@
 package id.kalupi
 
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -43,7 +46,10 @@ import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
 import id.kalupi.navigation.GOALS_ROUTE
+import id.kalupi.capture.isListenerEnabled
+import id.kalupi.capture.listenerLastSeen
 import id.kalupi.navigation.IMPORT_ROUTE
+import id.kalupi.navigation.LISTENER_SETUP_ROUTE
 import id.kalupi.navigation.QUARANTINE_ROUTE
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
@@ -53,6 +59,8 @@ import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ImportRoute
 import id.kalupi.settings.ImportViewModel
+import id.kalupi.settings.ListenerSetupScreen
+import id.kalupi.settings.ListenerSetupViewModel
 import id.kalupi.settings.MarketPricesViewModel
 import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
@@ -184,6 +192,23 @@ fun KalupiApp(container: AppContainer) {
                         llmSettingsRepository = llmSettingsRepository,
                         marketPrices = remember { MarketPricesViewModel(container.marketRepository) },
                         onImport = { navController.navigate(IMPORT_ROUTE) },
+                        onNotificationAccess = { navController.navigate(LISTENER_SETUP_ROUTE) },
+                    )
+                }
+                composable(LISTENER_SETUP_ROUTE) {
+                    val context = LocalContext.current
+                    val listenerViewModel = remember(context) {
+                        ListenerSetupViewModel(
+                            enabled = { isListenerEnabled(context, "id.kalupi") },
+                            lastSeen = { listenerLastSeen(context) },
+                        )
+                    }
+                    ListenerSetupScreen(
+                        viewModel = listenerViewModel,
+                        onBack = { navController.popBackStack() },
+                        openSettings = {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        },
                     )
                 }
                 composable(DEBTS_ROUTE) {

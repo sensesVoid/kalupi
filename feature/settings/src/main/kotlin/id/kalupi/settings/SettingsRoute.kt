@@ -28,6 +28,7 @@ fun SettingsRoute(
     llmSettingsRepository: LlmSettingsRepository,
     marketPrices: MarketPricesViewModel,
     onImport: () -> Unit,
+    onNotificationAccess: () -> Unit,
 ) {
     var pane by remember { mutableStateOf(SettingsPane.HUB) }
 
@@ -37,6 +38,7 @@ fun SettingsRoute(
             onCategories = { pane = SettingsPane.CATEGORIES },
             onSchedule = { pane = SettingsPane.SCHEDULE },
             onImport = onImport,
+            onNotificationAccess = onNotificationAccess,
             onAiProvider = { pane = SettingsPane.AI_PROVIDER },
             onMarketPrices = { pane = SettingsPane.MARKET_PRICES },
         )
@@ -57,6 +59,7 @@ private fun SettingsHub(
     onCategories: () -> Unit,
     onSchedule: () -> Unit,
     onImport: () -> Unit,
+    onNotificationAccess: () -> Unit,
     onAiProvider: () -> Unit,
     onMarketPrices: () -> Unit,
 ) {
@@ -100,6 +103,12 @@ private fun SettingsHub(
             headlineContent = { Text("Market prices") },
             supportingContent = { Text("Your grocery basket and the prices you observe") },
             modifier = Modifier.fillMaxWidth().clickable(onClick = onMarketPrices),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Notification access") },
+            supportingContent = { Text("Capture payments from bank and wallet notifications") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onNotificationAccess),
         )
         HorizontalDivider()
     }
