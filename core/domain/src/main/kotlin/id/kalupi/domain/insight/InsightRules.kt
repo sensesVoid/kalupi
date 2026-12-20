@@ -72,6 +72,10 @@ object CategoryDriftRule : InsightRule {
     // 120% as 6/5, so the 20% test stays in Long centavos with no floating point.
     private const val DRIFT_NUMERATOR: Int = 6
     private const val DRIFT_DENOMINATOR: Int = 5
+    private const val PERCENT: Int = 100
+
+    // The drift threshold as a whole percentage, for the figures line.
+    private const val DRIFT_PERCENT: Int = DRIFT_NUMERATOR * PERCENT / DRIFT_DENOMINATOR - PERCENT
 
     // ₱200.00 in centavos.
     private const val MIN_INCREASE_CENTAVOS: Long = 20_000
@@ -123,7 +127,7 @@ object CategoryDriftRule : InsightRule {
                     "${history.name} this month: ${formatMoney(current)}",
                     "Prior ${priorMonths.size}-month average: ${formatMoney(average)}",
                     "Increase: ${formatMoney(increase)}",
-                    "Threshold: over ${DRIFT_NUMERATOR * 100 / DRIFT_DENOMINATOR - 100}% above the prior-month average",
+                    "Threshold: over $DRIFT_PERCENT% above the prior-month average",
                     "Threshold: increase over ${formatMoney(Money.ofCentavos(MIN_INCREASE_CENTAVOS))}",
                 ),
                 confidence = confidence,

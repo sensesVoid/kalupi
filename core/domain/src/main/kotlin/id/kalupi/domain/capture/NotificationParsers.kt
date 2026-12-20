@@ -6,6 +6,9 @@ private const val PREFIX_LENGTH = 3
 
 private const val CENTAVOS_PER_PESO = 100L
 
+// Where a learned payee ends: a sentence, a middle-dot separator, " - " or a reference marker.
+private val MERCHANT_TAIL = Regex("""(?i)\s*(?:[.·]|\s-\s|\bref\b)""")
+
 object NotificationParsers {
     private val parsers = listOf(
         GcashParser,
@@ -61,7 +64,8 @@ object NotificationParsers {
     }
 
     /** Extract merchant text after the last "to " or "at ", keeping the original case.
-     *  Returns trimmed merchant string, or empty if not found. */
+     *  The payee stops at a sentence, reference or separator so "GRAB. Ref 88231" learns
+     *  "GRAB". Returns an empty string if there is no merchant. */
     private fun extractMerchant(text: String): String {
         val lower = text.lowercase()
         val toIndex = lower.lastIndexOf("to ")
@@ -73,7 +77,10 @@ object NotificationParsers {
             else -> -1
         }
 
-        return if (merchantStart in 0..text.length) text.substring(merchantStart).trim() else ""
+        if (merchantStart !in 0..text.length) return ""
+        val tail = text.substring(merchantStart)
+        val end = MERCHANT_TAIL.find(tail)?.range?.first ?: tail.length
+        return tail.substring(0, end).trim()
     }
 
     /** Check if the notification text is a received‑money message that should be ignored. */

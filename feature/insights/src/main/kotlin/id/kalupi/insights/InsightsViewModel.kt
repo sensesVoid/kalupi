@@ -15,7 +15,6 @@ import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
 import id.kalupi.model.BudgetPeriod
 import id.kalupi.model.Debt
 import id.kalupi.model.DebtPayment
-import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.PaySchedule
 import id.kalupi.model.Transaction
@@ -94,12 +93,11 @@ class InsightsViewModel(
         val empty = loaded.rows.isEmpty() && transactions.isEmpty() && loaded.debts.isEmpty()
         val schedule = loaded.schedules.maxByOrNull { it.effectiveFrom }
         val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(today) }
-        // Only SPENDABLE balances are passed: the builder sums them into spendable, and the
-        // reserved/goal balances would inflate it.
-        val spendableRows = loaded.rows.filter { it.category.envelopeType == EnvelopeType.SPENDABLE }
+        // All balances are passed: the builder filters SPENDABLE for the spendable total and
+        // keeps every envelope so an overspent reserved/goal envelope can still surface.
         val snapshot = FinancialSnapshotBuilder.build(
             transactions = transactions.map { TransactionLine(it.amount, it.kind, it.date, it.categoryId) },
-            envelopeBalances = spendableRows.associate { it.category.id to it.available },
+            envelopeBalances = loaded.rows.associate { it.category.id to it.available },
             envelopeNames = loaded.rows.associate { it.category.id to it.category.name },
             obligations = obligations(loaded.debts, today),
             today = today,

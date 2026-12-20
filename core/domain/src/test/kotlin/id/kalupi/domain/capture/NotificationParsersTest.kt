@@ -29,6 +29,13 @@ class NotificationParsersTest {
     }
 
     @Test
+    fun `the merchant stops before a reference suffix`() {
+        val parsed = NotificationParsers.forPackage("com.globe.gcash.android")
+            ?.parse("You paid ₱248.00 to GRAB. Ref 88231", "")
+        assertEquals("GRAB", parsed?.merchant)
+    }
+
+    @Test
     fun `received money returns null`() {
         val gcashPackage = "com.globe.gcash.android"
         val mayaPackage = "com.paymaya"

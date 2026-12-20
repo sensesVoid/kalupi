@@ -144,7 +144,7 @@ private fun QuarantineRowItem(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                enabled = defaultAccountId != null,
+                enabled = defaultAccountId != null && row.learnedCategoryId != null,
                 onClick = {
                     if (defaultAccountId != null) {
                         onConfirm(row.learnedCategoryId, defaultAccountId)
