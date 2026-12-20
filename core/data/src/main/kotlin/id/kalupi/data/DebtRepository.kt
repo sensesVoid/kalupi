@@ -2,6 +2,7 @@
 
 import androidx.room.withTransaction
 import id.kalupi.data.mapper.toDebt
+import id.kalupi.data.mapper.toDebtPayment
 import id.kalupi.data.mapper.toEntity
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.dao.DebtDao
@@ -28,6 +29,8 @@ class DebtRepository(
     fun observeDebts(): Flow<List<Debt>> = debtDao.observeAll().map { rows -> rows.map { it.toDebt() } }
 
     suspend fun debts(): List<Debt> = debtDao.all().map { it.toDebt() }
+
+    suspend fun payments(): List<DebtPayment> = debtPaymentDao.all().map { it.toDebtPayment() }
 
     suspend fun add(debt: Debt) {
         debtDao.insert(debt.toEntity())

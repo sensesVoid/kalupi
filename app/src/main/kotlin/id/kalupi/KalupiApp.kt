@@ -1,6 +1,8 @@
 package id.kalupi
 
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,12 +22,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -38,11 +42,16 @@ import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.insights.AiAdvisorViewModel
 import id.kalupi.insights.InsightsScreen
+import id.kalupi.insights.InsightsViewModel
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
 import id.kalupi.navigation.GOALS_ROUTE
+import id.kalupi.capture.isListenerEnabled
+import id.kalupi.capture.listenerLastSeen
 import id.kalupi.navigation.IMPORT_ROUTE
+import id.kalupi.navigation.LISTENER_SETUP_ROUTE
+import id.kalupi.navigation.QUARANTINE_ROUTE
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
 import id.kalupi.goals.GoalsRoute
@@ -51,6 +60,8 @@ import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ImportRoute
 import id.kalupi.settings.ImportViewModel
+import id.kalupi.settings.ListenerSetupScreen
+import id.kalupi.settings.ListenerSetupViewModel
 import id.kalupi.settings.MarketPricesViewModel
 import id.kalupi.settings.ScheduleViewModel
 import id.kalupi.settings.SettingsRoute
@@ -58,13 +69,15 @@ import id.kalupi.transactions.ActivityRoute
 import id.kalupi.transactions.ActivityViewModel
 import id.kalupi.transactions.AddTransactionSheet
 import id.kalupi.transactions.AddTransactionViewModel
+import id.kalupi.transactions.QuarantineRoute
+import id.kalupi.transactions.QuarantineViewModel
 import id.kalupi.debts.DebtsRoute
 import id.kalupi.debts.DebtsViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = AppContainer(applicationContext)
+        val container = (application as KalupiApplication).container
         setContent { KalupiApp(container) }
     }
 }
@@ -129,7 +142,10 @@ fun KalupiApp(container: AppContainer) {
                     )
                 }
                 composable(Destination.ACTIVITY.route) {
-                    ActivityRoute(viewModel = activityViewModel)
+                    ActivityRoute(
+                        viewModel = activityViewModel,
+                        onOpenQuarantine = { navController.navigate(QUARANTINE_ROUTE) },
+                    )
                 }
                 composable(Destination.PLAN.route) {
                     val schedules by container.budgetRepository.observeSchedules()
@@ -152,7 +168,7 @@ fun KalupiApp(container: AppContainer) {
                     )
                 }
                 composable(Destination.INSIGHTS.route) {
-                    val insightsViewModel = remember {
+                    val aiAdvisorViewModel = remember {
                         AiAdvisorViewModel(
                             budgetRepository = container.budgetRepository,
                             marketRepository = container.marketRepository,
@@ -161,8 +177,19 @@ fun KalupiApp(container: AppContainer) {
                             scope = container.scope,
                         )
                     }
+                    val insightsViewModel = remember {
+                        InsightsViewModel(
+                            budgetRepository = container.budgetRepository,
+                            transactionRepository = container.transactionRepository,
+                            periodRepository = container.periodRepository,
+                            debtRepository = container.debtRepository,
+                            clock = container.today,
+                            scope = container.scope,
+                        )
+                    }
                     InsightsScreen(
-                        viewModel = insightsViewModel,
+                        viewModel = aiAdvisorViewModel,
+                        insightsViewModel = insightsViewModel,
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -177,6 +204,23 @@ fun KalupiApp(container: AppContainer) {
                         llmSettingsRepository = llmSettingsRepository,
                         marketPrices = remember { MarketPricesViewModel(container.marketRepository) },
                         onImport = { navController.navigate(IMPORT_ROUTE) },
+                        onNotificationAccess = { navController.navigate(LISTENER_SETUP_ROUTE) },
+                    )
+                }
+                composable(LISTENER_SETUP_ROUTE) {
+                    val context = LocalContext.current
+                    val listenerViewModel = remember(context) {
+                        ListenerSetupViewModel(
+                            enabled = { isListenerEnabled(context, "id.kalupi") },
+                            lastSeen = { listenerLastSeen(context) },
+                        )
+                    }
+                    ListenerSetupScreen(
+                        viewModel = listenerViewModel,
+                        onBack = { navController.popBackStack() },
+                        openSettings = {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        },
                     )
                 }
                 composable(DEBTS_ROUTE) {
@@ -209,6 +253,26 @@ fun KalupiApp(container: AppContainer) {
                     ImportRoute(
                         viewModel = importViewModel,
                         onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(QUARANTINE_ROUTE) {
+                    val categories by container.budgetRepository.observeCategories()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    var latestAccountId by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(Unit) {
+                        latestAccountId = container.transactionRepository.latestAccountId()
+                    }
+                    val quarantineViewModel = remember {
+                        QuarantineViewModel(
+                            quarantineRepository = container.quarantineRepository,
+                            accountRepository = container.accountRepository,
+                        )
+                    }
+                    QuarantineRoute(
+                        viewModel = quarantineViewModel,
+                        categories = categories,
+                        onBack = { navController.popBackStack() },
+                        defaultAccountId = latestAccountId,
                     )
                 }
             }

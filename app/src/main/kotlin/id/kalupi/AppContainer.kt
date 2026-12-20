@@ -2,6 +2,7 @@ package id.kalupi
 
 import android.content.Context
 import id.kalupi.data.ImportRepository
+import id.kalupi.data.QuarantineRepository
 import id.kalupi.data.AccountRepository
 import id.kalupi.data.BudgetRepository
 import id.kalupi.data.DebtRepository
@@ -53,4 +54,10 @@ class AppContainer(context: Context) {
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val today: () -> LocalDate = { LocalDate.now() }
     val now: () -> Instant = { Instant.now() }
+    val quarantineRepository = QuarantineRepository(
+        quarantineDao = database.quarantineDao(),
+        merchantRuleDao = database.merchantRuleDao(),
+        transactionRepository = transactionRepository,
+        database = database,
+    )
 }

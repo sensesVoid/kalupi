@@ -25,6 +25,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            // Robolectric tests (the listener) need android resources.
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin {
@@ -58,4 +65,6 @@ dependencies {
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.platform.launcher)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit.vintage.engine)
 }

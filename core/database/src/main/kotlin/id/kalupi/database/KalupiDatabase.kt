@@ -12,7 +12,9 @@ import id.kalupi.database.dao.DebtDao
 import id.kalupi.database.dao.DebtPaymentDao
 import id.kalupi.database.dao.MarketPriceDao
 import id.kalupi.database.dao.MarketProductDao
+import id.kalupi.database.dao.MerchantRuleDao
 import id.kalupi.database.dao.PayScheduleDao
+import id.kalupi.database.dao.QuarantineDao
 import id.kalupi.database.dao.TransactionDao
 import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.entity.AllocationEntity
@@ -22,7 +24,9 @@ import id.kalupi.database.entity.DebtEntity
 import id.kalupi.database.entity.DebtPaymentEntity
 import id.kalupi.database.entity.MarketPriceEntity
 import id.kalupi.database.entity.MarketProductEntity
+import id.kalupi.database.entity.MerchantRuleEntity
 import id.kalupi.database.entity.PayScheduleEntity
+import id.kalupi.database.entity.QuarantineEntity
 import id.kalupi.database.entity.TransactionEntity
 
 // Entities hold only TEXT/INTEGER/boolean columns (money as centavos, dates ISO-8601,
@@ -39,8 +43,10 @@ import id.kalupi.database.entity.TransactionEntity
         DebtPaymentEntity::class,
         MarketProductEntity::class,
         MarketPriceEntity::class,
+        QuarantineEntity::class,
+        MerchantRuleEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class KalupiDatabase : RoomDatabase() {
@@ -64,6 +70,10 @@ abstract class KalupiDatabase : RoomDatabase() {
     abstract fun marketProductDao(): MarketProductDao
 
     abstract fun marketPriceDao(): MarketPriceDao
+
+    abstract fun quarantineDao(): QuarantineDao
+
+    abstract fun merchantRuleDao(): MerchantRuleDao
 }
 
 // v1 -> v2 adds the debt tables only; every v1 row survives untouched. The SQL must
@@ -91,5 +101,16 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `market_price` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `productId` TEXT NOT NULL, `centavos` INTEGER NOT NULL, `source` TEXT NOT NULL, `observedAt` INTEGER NOT NULL, FOREIGN KEY(`productId`) REFERENCES `market_product`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
         db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_product_name` ON `market_product` (`name`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `idx_market_price_productId_observedAt` ON `market_price` (`productId` ASC, `observedAt` DESC)")
+    }
+}
+
+// v4 -> v5 adds the quarantine queue and the learned merchant rules. Every v4 row survives.
+// The SQL must match the createSql Room generates for the two entities (see 5.json).
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `quarantine` (`id` TEXT NOT NULL, `packageName` TEXT NOT NULL, `rawText` TEXT NOT NULL, `amountCentavos` INTEGER NOT NULL, `merchant` TEXT NOT NULL, `postedAt` INTEGER NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `idx_quarantine_dedupe` ON `quarantine` (`packageName`, `rawText`, `postedAt`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `merchant_rule` (`payee` TEXT NOT NULL, `categoryId` TEXT NOT NULL, PRIMARY KEY(`payee`), FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_merchant_rule_categoryId` ON `merchant_rule` (`categoryId`)")
     }
 }
