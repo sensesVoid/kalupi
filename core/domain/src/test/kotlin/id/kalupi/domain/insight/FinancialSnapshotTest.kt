@@ -1,5 +1,6 @@
 package id.kalupi.domain.insight
 
+import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.TransactionKind
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -36,7 +37,7 @@ class FinancialSnapshotTest {
         assertEquals(balances, snapshot.envelopeBalance)
     }
 
-    @Test fun `monthly activity buckets are calendar months oldest first with outside window ignored`() {
+    @Test fun `monthly activity is the prior three calendar months plus the current month, oldest first`() {
         val snapshot = build(
             transactions = listOf(
                 line(TransactionKind.EXPENSE, 100, LocalDate.of(2026, 10, 1), "food"),
@@ -44,11 +45,16 @@ class FinancialSnapshotTest {
                 line(TransactionKind.EXPENSE, 200, LocalDate.of(2026, 11, 15), "food"),
                 line(TransactionKind.EXPENSE, 300, LocalDate.of(2026, 12, 20), "food"),
                 line(TransactionKind.EXPENSE, 999, LocalDate.of(2026, 9, 30), "food"),
-                line(TransactionKind.EXPENSE, 888, LocalDate.of(2027, 1, 1), "food"),
+                line(TransactionKind.EXPENSE, 888, LocalDate.of(2026, 8, 31), "food"),
+                line(TransactionKind.EXPENSE, 777, LocalDate.of(2027, 1, 1), "food"),
                 line(TransactionKind.REFUND, 555, LocalDate.of(2026, 12, 1), "food"),
             ),
             envelopeBalances = mapOf("food" to Money.ofPesos(500), "rent" to Money.ZERO),
             envelopeNames = mapOf("food" to "Food"),
+            envelopeTypes = mapOf(
+                "food" to EnvelopeType.SPENDABLE,
+                "rent" to EnvelopeType.RESERVED,
+            ),
         )
 
         val food = snapshot.envelopes.single { it.envelopeId == "food" }
@@ -56,11 +62,19 @@ class FinancialSnapshotTest {
             EnvelopeHistory(
                 "food",
                 "Food",
-                listOf(Money.ofPesos(250), Money.ofPesos(200), Money.ofPesos(300)),
+                EnvelopeType.SPENDABLE,
+                listOf(
+                    Money.ofPesos(999),
+                    Money.ofPesos(250),
+                    Money.ofPesos(200),
+                    Money.ofPesos(300),
+                ),
             ),
             food,
         )
-        assertEquals("rent", snapshot.envelopes.single { it.envelopeId == "rent" }.name)
+        val rent = snapshot.envelopes.single { it.envelopeId == "rent" }
+        assertEquals("rent", rent.name)
+        assertEquals(EnvelopeType.RESERVED, rent.type)
     }
 
     @Test fun `obligations due before the next payday are summed and later ones are not`() {
@@ -129,12 +143,14 @@ class FinancialSnapshotTest {
         assertNull(snapshot.nextPayday)
     }
 
+    @Suppress("LongParameterList")
     private fun build(
         transactions: List<TransactionLine> = emptyList(),
         envelopeBalances: Map<String, Money> = emptyMap(),
         envelopeNames: Map<String, String> = emptyMap(),
         obligations: List<Pair<LocalDate, Money>> = emptyList(),
         nextPayday: LocalDate? = null,
+        envelopeTypes: Map<String, EnvelopeType> = emptyMap(),
     ): FinancialSnapshot = FinancialSnapshotBuilder.build(
         transactions = transactions,
         envelopeBalances = envelopeBalances,
@@ -142,6 +158,7 @@ class FinancialSnapshotTest {
         obligations = obligations,
         today = today,
         nextPayday = nextPayday,
+        envelopeTypes = envelopeTypes,
     )
 
     private fun line(

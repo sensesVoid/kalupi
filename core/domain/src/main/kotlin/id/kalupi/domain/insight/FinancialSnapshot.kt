@@ -1,5 +1,6 @@
 package id.kalupi.domain.insight
 
+import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.TransactionKind
 import java.time.LocalDate
@@ -8,6 +9,8 @@ import java.time.YearMonth
 data class EnvelopeHistory(
     val envelopeId: String,
     val name: String,
+    val type: EnvelopeType,
+    // Prior calendar months oldest first, with the current calendar month last.
     val monthlyActivity: List<Money>,
 )
 
@@ -43,6 +46,7 @@ object FinancialSnapshotBuilder {
         obligations: List<Pair<LocalDate, Money>>,
         today: LocalDate,
         nextPayday: LocalDate?,
+        envelopeTypes: Map<String, EnvelopeType> = emptyMap(),
     ): FinancialSnapshot {
         val spendable = envelopeBalances.values.fold(Money.ZERO) { acc, balance -> acc + balance }
         val obligationsTotal = obligations
@@ -59,13 +63,16 @@ object FinancialSnapshotBuilder {
         val trailingDailyAverage = Money.ofCentavos(trailingTotal.centavos / TRAILING_DAYS)
 
         val currentMonth = YearMonth.from(today)
-        val months = (HISTORY_MONTHS - 1 downTo 0).map { currentMonth.minusMonths(it.toLong()) }
+        // The drift rule compares the current month against the prior three.
+        val months = (HISTORY_MONTHS downTo 0).map { currentMonth.minusMonths(it.toLong()) }
         val envelopeIds = envelopeBalances.keys + envelopeNames.keys +
             transactions.mapNotNull { it.categoryId }
         val envelopes = envelopeIds.map { envelopeId ->
             EnvelopeHistory(
                 envelopeId = envelopeId,
                 name = envelopeNames[envelopeId] ?: envelopeId,
+                // shortcut: envelopes without a supplied type count as SPENDABLE until envelopeTypes classifies them.
+                type = envelopeTypes[envelopeId] ?: EnvelopeType.SPENDABLE,
                 monthlyActivity = monthlyActivity(transactions, envelopeId, months),
             )
         }
