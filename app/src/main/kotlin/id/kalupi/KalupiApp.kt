@@ -42,6 +42,7 @@ import id.kalupi.dashboard.DashboardRoute
 import id.kalupi.dashboard.HomeViewModel
 import id.kalupi.insights.AiAdvisorViewModel
 import id.kalupi.insights.InsightsScreen
+import id.kalupi.insights.InsightsViewModel
 import id.kalupi.design.KalupiTheme
 import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
@@ -167,7 +168,7 @@ fun KalupiApp(container: AppContainer) {
                     )
                 }
                 composable(Destination.INSIGHTS.route) {
-                    val insightsViewModel = remember {
+                    val aiAdvisorViewModel = remember {
                         AiAdvisorViewModel(
                             budgetRepository = container.budgetRepository,
                             marketRepository = container.marketRepository,
@@ -176,8 +177,19 @@ fun KalupiApp(container: AppContainer) {
                             scope = container.scope,
                         )
                     }
+                    val insightsViewModel = remember {
+                        InsightsViewModel(
+                            budgetRepository = container.budgetRepository,
+                            transactionRepository = container.transactionRepository,
+                            periodRepository = container.periodRepository,
+                            debtRepository = container.debtRepository,
+                            clock = container.today,
+                            scope = container.scope,
+                        )
+                    }
                     InsightsScreen(
-                        viewModel = insightsViewModel,
+                        viewModel = aiAdvisorViewModel,
+                        insightsViewModel = insightsViewModel,
                         onBack = { navController.popBackStack() },
                     )
                 }
