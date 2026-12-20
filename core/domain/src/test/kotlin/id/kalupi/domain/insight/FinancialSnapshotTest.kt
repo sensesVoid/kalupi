@@ -37,6 +37,20 @@ class FinancialSnapshotTest {
         assertEquals(balances, snapshot.envelopeBalance)
     }
 
+    @Test fun `spendable sums only spendable envelopes while balances carry all envelopes`() {
+        val balances = mapOf("food" to Money.ofPesos(300), "rent" to Money.ofPesos(900))
+        val snapshot = build(
+            envelopeBalances = balances,
+            envelopeTypes = mapOf(
+                "food" to EnvelopeType.SPENDABLE,
+                "rent" to EnvelopeType.RESERVED,
+            ),
+        )
+
+        assertEquals(Money.ofPesos(300), snapshot.spendable)
+        assertEquals(balances, snapshot.envelopeBalance)
+    }
+
     @Test fun `monthly activity is the prior three calendar months plus the current month, oldest first`() {
         val snapshot = build(
             transactions = listOf(
@@ -119,8 +133,8 @@ class FinancialSnapshotTest {
             ),
         )
 
-        // (30000 + 30200) centavos / 30 = 2006 centavos, truncating the remainder.
-        assertEquals(Money.ofCentavos(2006), snapshot.trailingDailyAverage)
+        // (30000 + 30200) centavos / 30 = 2006.66 centavos, rounded HALF_UP to 2007.
+        assertEquals(Money.ofCentavos(2007), snapshot.trailingDailyAverage)
     }
 
     @Test fun `empty input yields zeros and empty collections`() {

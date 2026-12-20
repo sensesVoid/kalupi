@@ -33,21 +33,24 @@ class QuarantineRepository(
     fun observePending(): Flow<List<QuarantineCandidate>> =
         quarantineDao.observePending().map { rows -> rows.map { it.toCandidate() } }
 
-    /** False when the same notification is already queued (package, text and time). */
+    /** False when the same notification is already queued (package, text and time).
+     * Uses the unique dedupe index: insert is ignored if (packageName, rawText, postedAt) already exists. */
     suspend fun enqueue(candidate: QuarantineCandidate): Boolean {
-        val postedAt = candidate.postedAt.toEpochMilli()
-        if (quarantineDao.exists(candidate.packageName, candidate.rawText, postedAt)) return false
-        quarantineDao.insert(candidate.toEntity())
-        return true
+        val entity = candidate.toEntity()
+        val rowId = quarantineDao.insert(entity)
+        // With OnConflictStrategy.IGNORE, rowId is -1 when the unique dedupe index fires.
+        return rowId != -1L
     }
 
     /**
      * Turns one candidate into a real transaction, learns the payee -> category rule when a
      * category is given, and marks it CONFIRMED. All in one transaction: a failure changes nothing.
+     * Requires the candidate to be in PENDING status; otherwise returns false (no duplicate).
      */
     suspend fun confirm(id: String, categoryId: String?, accountId: String): Boolean =
         database.withTransaction {
             val candidate = quarantineDao.byId(id)?.toCandidate() ?: return@withTransaction false
+            if (candidate.status != QuarantineStatus.PENDING) return@withTransaction false
             transactionRepository.add(candidate.toTransaction(accountId, categoryId))
             if (categoryId != null) {
                 merchantRuleDao.upsert(MerchantRuleEntity(payee = candidate.merchant, categoryId = categoryId))

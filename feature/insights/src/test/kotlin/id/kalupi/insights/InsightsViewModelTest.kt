@@ -217,6 +217,21 @@ class InsightsViewModelTest {
         assertTrue(state.debtOverTime.isEmpty())
     }
 
+    @Test fun `a reserved envelope overspent still surfaces while spendable excludes it`() = runBlocking {
+        newDatabase()
+        seedBank(50_000)
+        category("food", "Food", EnvelopeType.SPENDABLE)
+        category("rent", "Rent", EnvelopeType.RESERVED)
+        allocate("food", 5_000)
+        allocate("rent", 100)
+        addTx(TransactionKind.EXPENSE, 300, LocalDate.of(2026, 12, 2), "rent")
+
+        val state = awaitState(viewModel()) { !it.empty }
+
+        assertEquals(Money.ofPesos(5_000), state.spendable)
+        assertTrue(state.insights.any { it.id == "overspend:rent" })
+    }
+
     @Test fun `insights are ordered by the SPEC rule order when several fire`() = runBlocking {
         newDatabase()
         seedBank(50_000)

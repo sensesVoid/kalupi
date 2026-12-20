@@ -115,6 +115,43 @@ class QuarantineRepositoryTest {
     }
 
     @Test
+    fun `confirming twice creates exactly one transaction`() = runBlocking {
+        seed()
+        repository.enqueue(candidate())
+        assertTrue(repository.confirm("c1", "food", "bank"))
+        assertTrue(!repository.confirm("c1", "food", "bank"))
+        assertEquals(1, db.transactionDao().all().size)
+    }
+
+    @Test
+    fun `confirm after ignore creates nothing`() = runBlocking {
+        seed()
+        repository.enqueue(candidate())
+        repository.ignore("c1")
+        assertTrue(!repository.confirm("c1", "food", "bank"))
+        assertTrue(db.transactionDao().all().isEmpty())
+        assertEquals(QuarantineStatus.IGNORED.name, db.quarantineDao().byId("c1")!!.status)
+    }
+
+    @Test
+    fun `ignore after confirm is a no-op`() = runBlocking {
+        seed()
+        repository.enqueue(candidate())
+        repository.confirm("c1", "food", "bank")
+        repository.ignore("c1")
+        assertEquals(QuarantineStatus.CONFIRMED.name, db.quarantineDao().byId("c1")!!.status)
+        assertEquals(1, db.transactionDao().all().size)
+    }
+
+    @Test
+    fun `the learned category lookup is case-insensitive`() = runBlocking {
+        seed()
+        repository.enqueue(candidate())
+        repository.confirm("c1", "food", "bank")
+        assertEquals("food", repository.learnedCategoryFor("grab"))
+    }
+
+    @Test
     fun `a failed confirm stays pending and creates nothing`() = runBlocking {
         seed()
         repository.enqueue(candidate())

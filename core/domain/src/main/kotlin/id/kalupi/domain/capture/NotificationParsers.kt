@@ -4,6 +4,8 @@ import id.kalupi.model.Money
 
 private const val PREFIX_LENGTH = 3
 
+private const val CENTAVOS_PER_PESO = 100L
+
 object NotificationParsers {
     private val parsers = listOf(
         GcashParser,
@@ -15,33 +17,47 @@ object NotificationParsers {
         return parsers.find { it.packages.contains(packageName) }
     }
 
-    /** Extract a Money amount from notification text.
-     *  Handles: ₱1,248.50, PHP 1,248.50, P248, 1,248.50 PHP
+    /** Extract a currency-anchored Money amount from notification text.
+     *  Anchors: ₱, PHP, or standalone P followed by digits/commas with optional .dd.
+     *  Rejects fractions that are not exactly 2 decimal digits (0 digits OK as whole pesos).
      *  Returns centavos as Long (no Double). */
     private fun extractAmount(text: String): Money? {
-        val normalized = text
-            .replace("PHP", "")
-            .replace("php", "")
-            .replace("₱", "")
-            .replace(",", "")
-            .trim()
+        val lowered = text.lowercase()
 
-        val digitToken = normalized.split(" ").firstOrNull { it.any { it.isDigit() } }
-        return when (digitToken) {
-            null -> null
-            else -> {
-                val parts = digitToken.split(".")
-                when (parts.size) {
-                    1 -> Money((parts[0].filter { it.isDigit() } + "00").toLong())
-                    2 -> {
-                        val whole = parts[0].filter { it.isDigit() }
-                        val fraction = parts[1].take(2).padEnd(2, '0')
-                        Money((whole + fraction).toLong())
-                    }
-                    else -> null
+        // Helper: parse a normalized amount string (no currency, no commas) into Money
+        fun parseAmountStr(amountStr: String): Money? {
+            val normalized = amountStr.replace(",", "").trim()
+            val parts = normalized.split(".")
+            return when (parts.size) {
+                1 -> {
+                    val whole = parts[0].filter { it.isDigit() }
+                    if (whole.isEmpty()) null else Money(whole.toLong() * CENTAVOS_PER_PESO)
                 }
+                2 -> {
+                    val whole = parts[0].filter { it.isDigit() }
+                    val fraction = parts[1]
+                    // Reject if fraction is not exactly 2 digits
+                    if (fraction.length != 2) null
+                    else if (whole.isEmpty() && fraction == "00") Money(0L)
+                    else Money((whole + fraction).toLong())
+                }
+                else -> null
             }
         }
+
+        // Try all currency anchors in order: ₱, PHP, standalone P
+        val anchorPatterns = listOf(
+            Regex("₱\\s*[\\d,]+(\\.\\d+)?"),
+            Regex("php\\s+[\\d,]+(\\.\\d+)?"),
+            Regex("p\\s*[\\d,]+(\\.\\d+)?")
+        )
+
+        for (pattern in anchorPatterns) {
+            val matcher = pattern.find(lowered)
+            if (matcher != null) return parseAmountStr(matcher.value)
+        }
+
+        return null
     }
 
     /** Extract merchant text after the last "to " or "at ", keeping the original case.
@@ -64,6 +80,7 @@ object NotificationParsers {
     private fun isReceivedMoney(text: String): Boolean {
         val lower = text.lowercase()
         return lower.contains("you received") ||
+            lower.contains("have received") ||
             lower.contains("received from") ||
             lower.contains("cash in") ||
             lower.contains("credited")

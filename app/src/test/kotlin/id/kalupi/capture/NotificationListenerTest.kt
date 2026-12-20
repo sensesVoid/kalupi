@@ -1,8 +1,18 @@
 package id.kalupi.capture
 
+import android.app.Notification
+import android.os.UserHandle
+import android.service.notification.StatusBarNotification
+import id.kalupi.KalupiApplication
 import id.kalupi.model.Money
 import id.kalupi.model.QuarantineStatus
 import java.time.Instant
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.robolectric.Robolectric
 import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -50,6 +60,35 @@ class NotificationListenerTest {
     @Test
     fun `isListenerEnabled is false when the package is not enabled`() {
         assertFalse(isListenerEnabled(RuntimeEnvironment.getApplication(), gcash))
+    }
+
+    @Test
+    fun `handling the same posted notification twice enqueues it once at its post time`() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = (context as KalupiApplication).container.quarantineRepository
+        val postTime = now.toEpochMilli()
+        val notification = Notification.Builder(context, "test")
+            .setContentTitle("You paid P123.45 to GRAB")
+            .setContentText("")
+            .build()
+        val sbn = StatusBarNotification(
+            gcash, gcash, 1, null, 0, 0, 0, notification,
+            UserHandle.getUserHandleForUid(0), postTime,
+        )
+        val controller = Robolectric.buildService(KalupiNotificationListener::class.java)
+        val service = controller.create().get()
+        try {
+            service.onNotificationPosted(sbn)
+            service.onNotificationPosted(sbn)
+            val pending = withTimeout(15_000) { repository.observePending().first { it.isNotEmpty() } }
+            delay(750)
+            val after = repository.observePending().first()
+            assertEquals(1, after.size)
+            assertEquals(now, after.single().postedAt)
+            assertTrue(pending.single().amount == Money.ofCentavos(12345))
+        } finally {
+            controller.destroy()
+        }
     }
 
     @Test

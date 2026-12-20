@@ -2,109 +2,84 @@ package id.kalupi.domain.capture
 
 import id.kalupi.model.Money
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class NotificationParsersTest {
 
     @Test
-    fun `gcash_payment_parses_amount`() {
-        val combined = "You paid ₱124.50 to GRAB".lowercase()
-        val amount = extractAmount(combined)
-        assertEquals(Money.ofCentavos(12450), amount)
+    fun `gcash payment parses amount and merchant`() {
+        val parsed = NotificationParsers.forPackage("com.globe.gcash.android")?.parse("You paid ₱124.50 to GRAB", "")
+        assertEquals(Money.ofCentavos(12450), parsed?.amount)
+        assertEquals("GRAB", parsed?.merchant)
     }
 
     @Test
-    fun `gcash_received_money_still_parse_amount`() {
-        val combined = "You received ₱100.00 from GRAB".lowercase()
-        val amount = extractAmount(combined)
-        assertNotNull(amount)
+    fun `maya payment parses amount and merchant`() {
+        val parsed = NotificationParsers.forPackage("com.paymaya")?.parse("You paid PHP 500.00 to STORE", "")
+        assertEquals(Money.ofCentavos(50000), parsed?.amount)
+        assertEquals("STORE", parsed?.merchant)
     }
 
     @Test
-    fun `maya_payment_parses_amount`() {
-        val combined = "PHP 500.00 to STORE".lowercase()
-        val amount = extractAmount(combined)
-        assertEquals(Money.ofCentavos(50000), amount)
+    fun `bank payment parses amount and merchant`() {
+        val parsed = NotificationParsers.forPackage("com.bpi.ng.app")?.parse("You paid ₱1,248.50 at SM SUPERMARKET", "")
+        assertEquals(Money.ofCentavos(124850), parsed?.amount)
+        assertEquals("SM SUPERMARKET", parsed?.merchant)
     }
 
     @Test
-    fun `bank_debit_parses_amount`() {
-        val combined = "₱1248.50 at SM SUPERMARKET".lowercase()
-        val amount = extractAmount(combined)
-        assertEquals(124850, amount!!.centavos)
+    fun `received money returns null`() {
+        val gcashPackage = "com.globe.gcash.android"
+        val mayaPackage = "com.paymaya"
+        val bankPackage = "com.bpi.ng.app"
+        assertNull(NotificationParsers.forPackage(gcashPackage)?.parse("You have received ₱100.00 from GRAB", ""))
+        assertNull(NotificationParsers.forPackage(mayaPackage)?.parse("Received ₱100.00 from STORE", ""))
+        assertNull(NotificationParsers.forPackage(bankPackage)?.parse("You received ₱100.00 from SM", ""))
     }
 
     @Test
-    fun `amount_1248_50_parses_to_124850`() {
-        assertEquals(124850, extractAmountTest("₱1,248.50").centavos)
+    fun `a payment with no merchant parses to null`() {
+        val parsed = NotificationParsers.forPackage("com.globe.gcash.android")?.parse("You paid ₱100.00", "")
+        assertNull(parsed)
     }
 
     @Test
-    fun `amount_P248_parses_to_24800`() {
-        assertEquals(24800, extractAmountTest("P248").centavos)
+    fun `amount with commas parses to centavos`() {
+        val parsed = NotificationParsers.forPackage("com.globe.gcash.android")?.parse("You paid ₱1,248.50 to GRAB", "")
+        assertEquals(124850, parsed?.amount?.centavos)
     }
 
     @Test
-    fun `malformed_text_returns_null`() {
-        assertNull(extractAmount("this is not a valid notification"))
+    fun `standalone P amount parses`() {
+        val parsed = NotificationParsers.forPackage("com.globe.gcash.android")?.parse("You paid P248 to GRAB", "")
+        assertEquals(Money.ofCentavos(24800), parsed?.amount)
     }
 
     @Test
-    fun `unknown_package_returns_null`() {
+    fun `a reference before the amount does not win over the real amount`() {
+        val parsed = NotificationParsers.forPackage("com.globe.gcash.android")?.parse(
+            "Ref 88231 on 2026-12-19: You paid ₱1,248.50 to GRAB",
+            ""
+        )
+        assertEquals(Money.ofCentavos(124850), parsed?.amount)
+        assertEquals("GRAB", parsed?.merchant)
+    }
+
+    @Test
+    fun `a three-decimal fraction parses to null`() {
+        assertNull(NotificationParsers.forPackage("com.globe.gcash.android")?.parse("You paid ₱100.123 to GRAB", ""))
+    }
+
+    @Test
+    fun `malformed text parses to null`() {
+        val pkg = "com.globe.gcash.android"
+        val parsed = NotificationParsers.forPackage(pkg)?.parse("Random title", "random text with no money")
+        assertNull(parsed)
+    }
+
+    @Test
+    fun `unknown package returns null`() {
         assertNull(NotificationParsers.forPackage("com.unknown.app"))
-    }
-
-    private fun extractAmount(text: String): Money? {
-        val normalized = text
-            .replace("PHP", "")
-            .replace("php", "")
-            .replace("₱", "")
-            .replace(",", "")
-            .trim()
-
-        val digitToken = normalized.split(" ").firstOrNull { it.any { it.isDigit() } }
-        return when (digitToken) {
-            null -> null
-            else -> {
-                val parts = digitToken.split(".")
-                when (parts.size) {
-                    1 -> Money((parts[0].filter { it.isDigit() } + "00").toLong())
-                    2 -> {
-                        val whole = parts[0].filter { it.isDigit() }
-                        val fraction = parts[1].take(2).padEnd(2, '0')
-                        Money((whole + fraction).toLong())
-                    }
-                    else -> null
-                }
-            }
-        }
-    }
-
-    private fun extractAmountTest(text: String): Money {
-        val normalized = text
-            .replace("PHP", "")
-            .replace("php", "")
-            .replace("₱", "")
-            .replace(",", "")
-            .trim()
-
-        val digitToken = normalized.split(" ").firstOrNull { it.any { it.isDigit() } }
-        return when (digitToken) {
-            null -> throw IllegalArgumentException("No amount found in: $text")
-            else -> {
-                val parts = digitToken.split(".")
-                when (parts.size) {
-                    1 -> Money((parts[0].filter { it.isDigit() } + "00").toLong())
-                    2 -> {
-                        val whole = parts[0].filter { it.isDigit() }
-                        val fraction = parts[1].take(2).padEnd(2, '0')
-                        Money((whole + fraction).toLong())
-                    }
-                    else -> throw IllegalArgumentException("No amount found in: $text")
-                }
-            }
-        }
     }
 }

@@ -73,12 +73,12 @@ class QuarantineViewModelTest {
         db.close()
     }
 
-    private fun candidate(id: String = "c1") = QuarantineCandidate(
+    private fun candidate(id: String = "c1", merchant: String = "GRAB") = QuarantineCandidate(
         id = id,
         packageName = "com.globe.gcash.android",
-        rawText = "You paid P248 to GRAB",
+        rawText = "You paid P248 to $merchant",
         amount = Money.ofPesos(248),
-        merchant = "GRAB",
+        merchant = merchant,
         postedAt = Instant.parse("2026-12-19T02:00:00Z"),
     )
 
@@ -115,6 +115,15 @@ class QuarantineViewModelTest {
     @Test fun `the learned category is preselected for the same payee`() = runBlocking {
         db.merchantRuleDao().upsert(MerchantRuleEntity(payee = "GRAB", categoryId = "food"))
         quarantineRepository.enqueue(candidate())
+
+        val state = awaitState { it.rows.singleOrNull()?.candidate?.id == "c1" }
+
+        assertEquals("food", state.rows.single().learnedCategoryId)
+    }
+
+    @Test fun `the learned category preselects for a case variant of the payee`() = runBlocking {
+        db.merchantRuleDao().upsert(MerchantRuleEntity(payee = "GRAB", categoryId = "food"))
+        quarantineRepository.enqueue(candidate(merchant = "grab"))
 
         val state = awaitState { it.rows.singleOrNull()?.candidate?.id == "c1" }
 

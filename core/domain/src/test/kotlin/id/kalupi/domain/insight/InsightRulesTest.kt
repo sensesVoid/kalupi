@@ -63,7 +63,7 @@ class InsightRulesTest {
                 "Spendable: ₱500.00",
                 "Trailing daily average: ₱100.00",
                 "Estimated runway: 5 days",
-                "Obligations outstanding: ₱800.00",
+                "Obligations due within 7 days: ₱800.00",
             ),
             fired.figures,
         )
@@ -131,6 +131,8 @@ class InsightRulesTest {
                 "Food this month: ₱1,500.00",
                 "Prior 3-month average: ₱1,000.00",
                 "Increase: ₱500.00",
+                "Threshold: over 20% above the prior-month average",
+                "Threshold: increase over ₱200.00",
             ),
             fired.figures,
         )
@@ -197,6 +199,79 @@ class InsightRulesTest {
         )
         assertNotNull(high)
         assertEquals(Confidence.HIGH, high!!.confidence)
+    }
+
+    @Test fun `a day-one envelope drifts at LOW confidence`() {
+        // Only current-month activity exists; the builder pads the prior months with zeros,
+        // which must not count as three observed months of history.
+        val snapshot = FinancialSnapshotBuilder.build(
+            transactions = listOf(
+                TransactionLine(
+                    Money.ofPesos(1_500),
+                    id.kalupi.model.TransactionKind.EXPENSE,
+                    LocalDate.of(2026, 12, 20),
+                    "food",
+                ),
+            ),
+            envelopeBalances = mapOf("food" to Money.ofPesos(500)),
+            envelopeNames = mapOf("food" to "Food"),
+            obligations = emptyList(),
+            today = LocalDate.of(2026, 12, 20),
+            nextPayday = null,
+            envelopeTypes = mapOf("food" to EnvelopeType.SPENDABLE),
+        )
+
+        val insight = CategoryDriftRule.evaluate(snapshot)
+
+        assertNotNull(insight)
+        assertEquals(Confidence.LOW, insight!!.confidence)
+    }
+
+    @Test fun `runway does not fire when the obligation is due after the runway window`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val snapshot = FinancialSnapshotBuilder.build(
+            transactions = listOf(
+                TransactionLine(
+                    Money.ofPesos(3_000),
+                    id.kalupi.model.TransactionKind.EXPENSE,
+                    today,
+                    "food",
+                ),
+            ),
+            envelopeBalances = mapOf("food" to Money.ofPesos(500)),
+            envelopeNames = mapOf("food" to "Food"),
+            obligations = listOf(today.plusDays(20) to Money.ofPesos(800)),
+            today = today,
+            nextPayday = null,
+            envelopeTypes = mapOf("food" to EnvelopeType.SPENDABLE),
+        )
+
+        assertNull(PaydayCrunchRule.evaluate(snapshot))
+    }
+
+    @Test fun `runway fires when the obligation is due inside the runway window`() {
+        val today = LocalDate.of(2026, 12, 20)
+        val snapshot = FinancialSnapshotBuilder.build(
+            transactions = listOf(
+                TransactionLine(
+                    Money.ofPesos(3_000),
+                    id.kalupi.model.TransactionKind.EXPENSE,
+                    today,
+                    "food",
+                ),
+            ),
+            envelopeBalances = mapOf("food" to Money.ofPesos(500)),
+            envelopeNames = mapOf("food" to "Food"),
+            obligations = listOf(today.plusDays(3) to Money.ofPesos(800)),
+            today = today,
+            nextPayday = null,
+            envelopeTypes = mapOf("food" to EnvelopeType.SPENDABLE),
+        )
+
+        val insight = PaydayCrunchRule.evaluate(snapshot)
+        assertNotNull(insight)
+        assertEquals("runway-warning", insight!!.id)
+        assertTrue(insight.figures.contains("Obligations due within 7 days: ₱800.00"))
     }
 
     @Test fun `overspend names the two largest positive envelopes that could cover the shortfall`() {
