@@ -20,6 +20,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import id.kalupi.navigation.DEBTS_ROUTE
 import id.kalupi.navigation.Destination
 import id.kalupi.navigation.GOALS_ROUTE
 import id.kalupi.navigation.IMPORT_ROUTE
+import id.kalupi.navigation.QUARANTINE_ROUTE
 import id.kalupi.navigation.SETTINGS_ROUTE
 import id.kalupi.navigation.selectedDestination
 import id.kalupi.goals.GoalsRoute
@@ -58,6 +60,8 @@ import id.kalupi.transactions.ActivityRoute
 import id.kalupi.transactions.ActivityViewModel
 import id.kalupi.transactions.AddTransactionSheet
 import id.kalupi.transactions.AddTransactionViewModel
+import id.kalupi.transactions.QuarantineRoute
+import id.kalupi.transactions.QuarantineViewModel
 import id.kalupi.debts.DebtsRoute
 import id.kalupi.debts.DebtsViewModel
 class MainActivity : ComponentActivity() {
@@ -129,7 +133,10 @@ fun KalupiApp(container: AppContainer) {
                     )
                 }
                 composable(Destination.ACTIVITY.route) {
-                    ActivityRoute(viewModel = activityViewModel)
+                    ActivityRoute(
+                        viewModel = activityViewModel,
+                        onOpenQuarantine = { navController.navigate(QUARANTINE_ROUTE) },
+                    )
                 }
                 composable(Destination.PLAN.route) {
                     val schedules by container.budgetRepository.observeSchedules()
@@ -209,6 +216,26 @@ fun KalupiApp(container: AppContainer) {
                     ImportRoute(
                         viewModel = importViewModel,
                         onBack = { navController.popBackStack() },
+                    )
+                }
+                composable(QUARANTINE_ROUTE) {
+                    val categories by container.budgetRepository.observeCategories()
+                        .collectAsStateWithLifecycle(initialValue = emptyList())
+                    var latestAccountId by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(Unit) {
+                        latestAccountId = container.transactionRepository.latestAccountId()
+                    }
+                    val quarantineViewModel = remember {
+                        QuarantineViewModel(
+                            quarantineRepository = container.quarantineRepository,
+                            accountRepository = container.accountRepository,
+                        )
+                    }
+                    QuarantineRoute(
+                        viewModel = quarantineViewModel,
+                        categories = categories,
+                        onBack = { navController.popBackStack() },
+                        defaultAccountId = latestAccountId,
                     )
                 }
             }

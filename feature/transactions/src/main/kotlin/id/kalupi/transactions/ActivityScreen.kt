@@ -42,15 +42,15 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 @Composable
-fun ActivityRoute(viewModel: ActivityViewModel) {
+fun ActivityRoute(viewModel: ActivityViewModel, onOpenQuarantine: () -> Unit = {}) {
     // The ViewModel is hoisted in KalupiApp and lives for the app's lifetime (the edit sheet at
     // the root needs its editing state), so this route must NOT close it: closing cancels its
     // scope and the next visit would reuse a dead ViewModel. close() stays for test teardown.
-    ActivityScreen(viewModel)
+    ActivityScreen(viewModel, onOpenQuarantine)
 }
 
 @Composable
-private fun ActivityScreen(viewModel: ActivityViewModel) {
+private fun ActivityScreen(viewModel: ActivityViewModel, onOpenQuarantine: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val error = state.error
     var showFilter by remember { mutableStateOf(false) }
@@ -75,8 +75,12 @@ private fun ActivityScreen(viewModel: ActivityViewModel) {
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            TextButton(onClick = { showFilter = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                Text(if (state.filter.isActive) "Filter • Active" else "Filter")
+            Row {
+                TextButton(onClick = { showFilter = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(if (state.filter.isActive) "Filter • Active" else "Filter")
+                }
+                // Leaner than a Settings row: the queue is reviewed next to the ledger it feeds.
+                TextButton(onClick = onOpenQuarantine) { Text("Review notifications") }
             }
         }
         if (error != null) {
