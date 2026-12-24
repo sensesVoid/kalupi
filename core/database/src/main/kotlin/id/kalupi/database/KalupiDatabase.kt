@@ -46,7 +46,7 @@ import id.kalupi.database.entity.TransactionEntity
         QuarantineEntity::class,
         MerchantRuleEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class KalupiDatabase : RoomDatabase() {
@@ -112,5 +112,17 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `idx_quarantine_dedupe` ON `quarantine` (`packageName`, `rawText`, `postedAt`)")
         db.execSQL("CREATE TABLE IF NOT EXISTS `merchant_rule` (`payee` TEXT NOT NULL, `categoryId` TEXT NOT NULL, PRIMARY KEY(`payee`), FOREIGN KEY(`categoryId`) REFERENCES `category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_merchant_rule_categoryId` ON `merchant_rule` (`categoryId`)")
+    }
+}
+
+// v5 -> v6 replaces the txn account/category indexes with covering indexes for the 100k
+// aggregate queries and adds the kind/date/amount index. Every v5 row survives untouched.
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP INDEX IF EXISTS `idx_txn_accountId`")
+        db.execSQL("DROP INDEX IF EXISTS `idx_txn_categoryId`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_txn_account_kind_amount` ON `txn` (`accountId`, `kind`, `amountCentavos`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_txn_category_kind_amount` ON `txn` (`categoryId`, `kind`, `amountCentavos`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_txn_kind_date_amount` ON `txn` (`kind`, `date`, `amountCentavos`)")
     }
 }

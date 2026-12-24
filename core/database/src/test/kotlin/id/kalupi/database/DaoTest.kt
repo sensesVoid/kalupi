@@ -123,8 +123,8 @@ class DaoTest {
                 plan.append(cursor.getString(detail)).append('\n')
             }
         }
-        assertTrue(plan.contains("idx_txn_accountId")) {
-            "query plan does not use idx_txn_accountId:\n$plan"
+        assertTrue(plan.contains("idx_txn_account_kind_amount")) {
+            "query plan does not use idx_txn_account_kind_amount:\n$plan"
         }
     }
 

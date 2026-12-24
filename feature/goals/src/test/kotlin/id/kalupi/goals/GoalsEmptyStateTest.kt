@@ -10,6 +10,12 @@ import id.kalupi.data.PeriodRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.design.KalupiTheme
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -26,6 +32,7 @@ class GoalsEmptyStateTest {
     @get:Rule val compose = createComposeRule()
 
     private lateinit var db: KalupiDatabase
+    private lateinit var scope: CoroutineScope
     private lateinit var viewModel: GoalsViewModel
 
     @Before fun setUp() {
@@ -33,6 +40,7 @@ class GoalsEmptyStateTest {
         db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KalupiDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val budgetRepository = BudgetRepository(
             db.accountDao(),
             db.transactionDao(),
@@ -46,11 +54,12 @@ class GoalsEmptyStateTest {
             periodRepository = PeriodRepository(db),
             isIrregular = false,
             today = { today },
+            scope = scope,
         )
     }
 
     @After fun tearDown() {
-        viewModel.close()
+        runBlocking { scope.coroutineContext[Job]?.cancelAndJoin() }
         db.close()
     }
 

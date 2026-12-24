@@ -250,6 +250,8 @@ class RepositoryTest {
             tx("t8", "card", TransactionKind.TRANSFER_IN, 5_000, transferGroupId = "g2"),
             tx("t9", "wallet", TransactionKind.ADJUSTMENT_DECREASE, 100, categoryId = "adjust"),
             tx("t10", "cash", TransactionKind.DEBT_PAYMENT, 3_000, categoryId = "bills"),
+            tx("t11", "cash", TransactionKind.ADJUSTMENT_INCREASE, 150, categoryId = "adjust"),
+            tx("t12", "cash", TransactionKind.LOAN_PROCEEDS, 5_000),
         )
         accounts.forEach { accountRepository.add(it) }
         categories.forEach { budgetRepository.addCategory(it) }
@@ -291,6 +293,16 @@ class RepositoryTest {
                 EnvelopeEngine.available(cat, allocations, transactions),
                 EnvelopeEngine.available(cat, dbAllocations, dbTxs),
             )
+        }
+        // The SQL aggregate path must match the domain engine for every transaction kind.
+        val envelopeRows = budgetRepository.observeEnvelopes().first().associateBy { it.category.id }
+        categories.forEach { cat ->
+            val row = envelopeRows.getValue(cat.id)
+            assertEquals(EnvelopeEngine.available(cat, allocations, transactions), row.available)
+            val expectedAssigned = allocations
+                .filter { it.categoryId == cat.id }
+                .fold(Money.ZERO) { acc, allocation -> acc + allocation.assigned }
+            assertEquals(expectedAssigned, row.assigned)
         }
 
         val home = budgetRepository.observeHome().first()

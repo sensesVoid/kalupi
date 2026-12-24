@@ -3,21 +3,20 @@ package id.kalupi.insights
 import id.kalupi.data.BudgetRepository
 import id.kalupi.data.DebtRepository
 import id.kalupi.data.EnvelopeRow
+import id.kalupi.data.MonthlyTransactionTotal
 import id.kalupi.data.PeriodRepository
 import id.kalupi.data.TransactionRepository
-import id.kalupi.data.TransactionRepository.TransactionCursor
-import id.kalupi.domain.insight.FinancialSnapshot
+import id.kalupi.data.TransactionTotals
 import id.kalupi.domain.insight.FinancialSnapshotBuilder
 import id.kalupi.domain.insight.Insight
 import id.kalupi.domain.insight.InsightRules
-import id.kalupi.domain.insight.TransactionLine
+import id.kalupi.domain.insight.TransactionAggregates
 import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
 import id.kalupi.model.BudgetPeriod
 import id.kalupi.model.Debt
 import id.kalupi.model.DebtPayment
 import id.kalupi.model.Money
 import id.kalupi.model.PaySchedule
-import id.kalupi.model.Transaction
 import id.kalupi.model.TransactionKind
 import java.time.LocalDate
 import java.time.YearMonth
@@ -45,9 +44,16 @@ data class InsightsUiState(
     val empty: Boolean = true,
 )
 
+private data class TransactionSlice(
+    val totals: TransactionTotals,
+    val monthly: List<MonthlyTransactionTotal>,
+    val categoryIds: Set<String>,
+)
+
 /**
  * Assembles the immutable [FinancialSnapshot] from repository data (P4-6), evaluates
- * [InsightRules.all] in SPEC order, and derives the monthly chart points.
+ * [InsightRules.all] in SPEC order, and derives the monthly chart points. Ledger figures come
+ * from grouped SQL aggregates so the 100k scale bar holds without paging every transaction.
  */
 class InsightsViewModel(
     private val budgetRepository: BudgetRepository,
@@ -62,17 +68,31 @@ class InsightsViewModel(
 
     init {
         scope.launch {
+            val today = clock()
+            val months = FinancialSnapshotBuilder.historyMonths(today)
+            val monthlyFrom = months.first().atDay(1)
+            val monthlyUntil = months.last().plusMonths(1).atDay(1)
+            val transactionFlow = combine(
+                transactionRepository.observeInsightTotals(
+                    trailingFrom = FinancialSnapshotBuilder.trailingWindowStart(today),
+                    trailingTo = today,
+                ),
+                transactionRepository.observeMonthlyTotals(monthlyFrom, monthlyUntil),
+                transactionRepository.observeUsedCategoryIds(),
+            ) { totals, monthly, categoryIds ->
+                TransactionSlice(totals, monthly, categoryIds)
+            }
             combine(
                 budgetRepository.observeEnvelopes(),
                 debtRepository.observeDebts(),
                 budgetRepository.observeSchedules(),
                 periodRepository.observeOpenPeriod(),
-            ) { rows, debts, schedules, openPeriod ->
-                Loaded(rows, debts, schedules, openPeriod)
+                transactionFlow,
+            ) { rows, debts, schedules, openPeriod, slice ->
+                Loaded(rows, debts, schedules, openPeriod, slice)
             }.collect { loaded ->
-                val transactions = allTransactions()
                 val payments = debtRepository.payments()
-                _state.value = buildState(loaded, transactions, payments)
+                _state.value = buildState(loaded, payments)
             }
         }
     }
@@ -82,21 +102,41 @@ class InsightsViewModel(
         val debts: List<Debt>,
         val schedules: List<PaySchedule>,
         val openPeriod: BudgetPeriod?,
+        val slice: TransactionSlice,
     )
 
     private fun buildState(
         loaded: Loaded,
-        transactions: List<Transaction>,
         payments: List<DebtPayment>,
     ): InsightsUiState {
         val today = clock()
-        val empty = loaded.rows.isEmpty() && transactions.isEmpty() && loaded.debts.isEmpty()
+        val slice = loaded.slice
+        val empty = loaded.rows.isEmpty() && slice.totals.count == 0 && loaded.debts.isEmpty()
         val schedule = loaded.schedules.maxByOrNull { it.effectiveFrom }
         val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(today) }
+        val monthlyExpenseByEnvelope = slice.monthly
+            .mapNotNull { row ->
+                val categoryId = row.categoryId ?: return@mapNotNull null
+                if (row.kind != TransactionKind.EXPENSE) return@mapNotNull null
+                categoryId to row
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, rows) ->
+                rows.fold(mutableMapOf<YearMonth, Money>()) { acc, row ->
+                    acc[row.month] = (acc[row.month] ?: Money.ZERO) + row.amount
+                    acc
+                }
+            }
         // All balances are passed: the builder filters SPENDABLE for the spendable total and
         // keeps every envelope so an overspent reserved/goal envelope can still surface.
-        val snapshot = FinancialSnapshotBuilder.build(
-            transactions = transactions.map { TransactionLine(it.amount, it.kind, it.date, it.categoryId) },
+        val snapshot = FinancialSnapshotBuilder.buildFromAggregates(
+            aggregates = TransactionAggregates(
+                income = slice.totals.income,
+                expense = slice.totals.expense,
+                trailingExpense = slice.totals.trailingExpense,
+                categoryIds = slice.categoryIds,
+                monthlyExpenseByEnvelope = monthlyExpenseByEnvelope,
+            ),
             envelopeBalances = loaded.rows.associate { it.category.id to it.available },
             envelopeNames = loaded.rows.associate { it.category.id to it.category.name },
             obligations = obligations(loaded.debts, today),
@@ -104,7 +144,7 @@ class InsightsViewModel(
             nextPayday = nextPayday,
             envelopeTypes = loaded.rows.associate { it.category.id to it.category.envelopeType },
         )
-        val points = if (empty) emptyList() else monthPoints(transactions, loaded.debts, payments, today)
+        val points = if (empty) emptyList() else monthPoints(slice.monthly, loaded.debts, payments, today)
         return InsightsUiState(
             spendable = snapshot.spendable,
             income = snapshot.income,
@@ -116,42 +156,29 @@ class InsightsViewModel(
         )
     }
 
-    // Pages through every transaction: the repository exposes pages, not a full list.
-    // shortcut: a full reload per flow emission, fine for a dogfood ledger; page only the
-    // chart window when opening the screen ever costs noticeable time.
-    private suspend fun allTransactions(): List<Transaction> {
-        val result = mutableListOf<Transaction>()
-        var cursor: TransactionCursor? = null
-        while (true) {
-            val page = transactionRepository.page(cursor, PAGE_SIZE)
-            result += page
-            if (page.size < PAGE_SIZE) return result
-            cursor = page.last().let { TransactionCursor(it.date, it.createdAt, it.id) }
-        }
-    }
-
     private fun monthPoints(
-        transactions: List<Transaction>,
+        monthly: List<MonthlyTransactionTotal>,
         debts: List<Debt>,
         payments: List<DebtPayment>,
         today: LocalDate,
     ): List<MonthPoint> {
-        val current = YearMonth.from(today)
-        return (HISTORY_MONTHS downTo 0).map { offset ->
-            val month = current.minusMonths(offset.toLong())
+        val incomeByMonth = monthly
+            .filter { it.kind == TransactionKind.INCOME }
+            .groupBy { it.month }
+            .mapValues { (_, rows) -> rows.fold(Money.ZERO) { acc, row -> acc + row.amount } }
+        val expenseByMonth = monthly
+            .filter { it.kind == TransactionKind.EXPENSE }
+            .groupBy { it.month }
+            .mapValues { (_, rows) -> rows.fold(Money.ZERO) { acc, row -> acc + row.amount } }
+        return FinancialSnapshotBuilder.historyMonths(today).map { month ->
             MonthPoint(
                 label = month.toString(),
-                income = sumKind(transactions, month, TransactionKind.INCOME),
-                expense = sumKind(transactions, month, TransactionKind.EXPENSE),
+                income = incomeByMonth[month] ?: Money.ZERO,
+                expense = expenseByMonth[month] ?: Money.ZERO,
                 debt = debtAt(month.atEndOfMonth(), debts, payments),
             )
         }
     }
-
-    private fun sumKind(transactions: List<Transaction>, month: YearMonth, kind: TransactionKind): Money =
-        transactions
-            .filter { it.kind == kind && YearMonth.from(it.date) == month }
-            .fold(Money.ZERO) { total, tx -> total + tx.amount }
 
     // Term-loan debt at a month end: opening balance less principal repaid by then.
     // shortcut: credit-line balances are excluded - they derive from linked accounts, which
@@ -188,10 +215,5 @@ class InsightsViewModel(
         } else {
             thisMonth
         }
-    }
-
-    private companion object {
-        const val PAGE_SIZE: Int = 500
-        const val HISTORY_MONTHS: Int = 3
     }
 }

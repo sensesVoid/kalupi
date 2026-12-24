@@ -6,6 +6,30 @@ import androidx.room.Query
 import id.kalupi.database.entity.TransactionEntity
 import kotlinx.coroutines.flow.Flow
 
+data class CategoryEnvelopeTotal(val categoryId: String, val centavos: Long)
+
+data class CategoryAmount(val categoryId: String, val centavos: Long)
+
+data class InvalidTransactionRow(
+    val id: String,
+    val accountId: String,
+    val kind: String,
+)
+
+data class KindTotal(
+    val kind: String,
+    val centavos: Long,
+    val rowCount: Int,
+    val trailingCentavos: Long,
+)
+
+data class MonthlyCategoryKindTotal(
+    val month: String,
+    val categoryId: String?,
+    val kind: String,
+    val centavos: Long,
+)
+
 @Dao
 interface TransactionDao {
 
@@ -63,6 +87,92 @@ interface TransactionDao {
 
     @Query("SELECT * FROM txn ORDER BY date, createdAt, id")
     suspend fun all(): List<TransactionEntity>
+
+    // Envelope activity mirrors Ledger.envelopeDelta; every kind is listed explicitly so a new
+    // kind fails closed in the validation query below instead of slipping into an else.
+    @Query(
+        """
+        SELECT categoryId AS categoryId,
+               SUM(
+                   CASE kind
+                       WHEN 'EXPENSE' THEN -amountCentavos
+                       WHEN 'DEBT_PAYMENT' THEN -amountCentavos
+                       WHEN 'ADJUSTMENT_DECREASE' THEN -amountCentavos
+                       WHEN 'REFUND' THEN amountCentavos
+                       WHEN 'ADJUSTMENT_INCREASE' THEN amountCentavos
+                       ELSE 0
+                   END
+               ) AS centavos
+        FROM txn
+        WHERE categoryId IS NOT NULL
+        GROUP BY categoryId
+        """,
+    )
+    fun observeEnvelopeTotals(): Flow<List<CategoryEnvelopeTotal>>
+
+    @Query(
+        """
+        SELECT categoryId AS categoryId, SUM(amountCentavos) AS centavos
+        FROM txn
+        WHERE kind = 'EXPENSE' AND date >= :dateFrom AND date <= :dateTo
+          AND categoryId IS NOT NULL
+        GROUP BY categoryId
+        """,
+    )
+    fun observeExpenseByCategory(dateFrom: String, dateTo: String): Flow<List<CategoryAmount>>
+
+    // Index-only probe: the accountId prefix of the covering index answers this without
+    // touching table rows. The caller compares it against the known account ids.
+    @Query("SELECT DISTINCT accountId FROM txn")
+    fun observeUsedAccountIds(): Flow<List<String>>
+
+    // Starts from the (tiny) account table so ledgers with no credit line never scan txn.
+    @Query(
+        """
+        SELECT t.id AS id, t.accountId AS accountId, t.kind AS kind
+        FROM account AS a
+        JOIN txn AS t ON t.accountId = a.id
+        WHERE a.type = 'CREDIT_LINE'
+          AND t.kind IN ('INCOME', 'LOAN_PROCEEDS', 'DEBT_PAYMENT')
+        LIMIT 1
+        """,
+    )
+    fun observeInvalidCreditLineTransaction(): Flow<List<InvalidTransactionRow>>
+
+    @Query(
+        """
+        SELECT kind AS kind,
+               SUM(amountCentavos) AS centavos,
+               COUNT(*) AS rowCount,
+               SUM(
+                   CASE
+                       WHEN kind = 'EXPENSE' AND date >= :trailingFrom AND date <= :trailingTo
+                       THEN amountCentavos
+                       ELSE 0
+                   END
+               ) AS trailingCentavos
+        FROM txn
+        GROUP BY kind
+        """,
+    )
+    fun observeKindTotals(trailingFrom: String, trailingTo: String): Flow<List<KindTotal>>
+
+    @Query(
+        """
+        SELECT substr(date, 1, 7) AS month,
+               categoryId AS categoryId,
+               kind AS kind,
+               SUM(amountCentavos) AS centavos
+        FROM txn
+        WHERE date >= :fromDate AND date < :untilDate
+          AND kind IN ('INCOME', 'EXPENSE')
+        GROUP BY substr(date, 1, 7), categoryId, kind
+        """,
+    )
+    fun observeMonthlyTotals(fromDate: String, untilDate: String): Flow<List<MonthlyCategoryKindTotal>>
+
+    @Query("SELECT DISTINCT categoryId FROM txn WHERE categoryId IS NOT NULL")
+    fun observeUsedCategoryIds(): Flow<List<String>>
 
     @Insert
     suspend fun insertPair(out: TransactionEntity, into: TransactionEntity)

@@ -7,8 +7,10 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "txn",
     indices = [
-        Index(name = "idx_txn_accountId", value = ["accountId"]),
-        Index(name = "idx_txn_categoryId", value = ["categoryId"]),
+        // Covering indexes for the 100k aggregate queries (balances, envelope/kind totals).
+        Index(name = "idx_txn_account_kind_amount", value = ["accountId", "kind", "amountCentavos"]),
+        Index(name = "idx_txn_category_kind_amount", value = ["categoryId", "kind", "amountCentavos"]),
+        Index(name = "idx_txn_kind_date_amount", value = ["kind", "date", "amountCentavos"]),
         Index(name = "idx_txn_date", value = ["date"]),
     ],
 )

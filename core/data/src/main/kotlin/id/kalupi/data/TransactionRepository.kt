@@ -13,6 +13,23 @@ import id.kalupi.model.TransactionKind
 import id.kalupi.model.SignRules
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+data class TransactionTotals(
+    val count: Int,
+    val income: Money,
+    val expense: Money,
+    val trailingExpense: Money,
+)
+
+data class MonthlyTransactionTotal(
+    val month: YearMonth,
+    val categoryId: String?,
+    val kind: TransactionKind,
+    val amount: Money,
+)
 
 class TransactionRepository(
     private val transactionDao: TransactionDao,
@@ -102,4 +119,32 @@ class TransactionRepository(
     }
 
     suspend fun latestAccountId(): String? = transactionDao.latestAccountId()
+
+    // Aggregate reads for Insights: one grouped query instead of paging 100k rows.
+    fun observeInsightTotals(trailingFrom: LocalDate, trailingTo: LocalDate): Flow<TransactionTotals> =
+        transactionDao.observeKindTotals(trailingFrom.toString(), trailingTo.toString()).map { rows ->
+            val income = rows.firstOrNull { it.kind == TransactionKind.INCOME.name }
+            val expense = rows.firstOrNull { it.kind == TransactionKind.EXPENSE.name }
+            TransactionTotals(
+                count = rows.sumOf { it.rowCount },
+                income = Money.ofCentavos(income?.centavos ?: 0L),
+                expense = Money.ofCentavos(expense?.centavos ?: 0L),
+                trailingExpense = Money.ofCentavos(expense?.trailingCentavos ?: 0L),
+            )
+        }
+
+    fun observeMonthlyTotals(from: LocalDate, until: LocalDate): Flow<List<MonthlyTransactionTotal>> =
+        transactionDao.observeMonthlyTotals(from.toString(), until.toString()).map { rows ->
+            rows.map { row ->
+                MonthlyTransactionTotal(
+                    month = YearMonth.parse(row.month),
+                    categoryId = row.categoryId,
+                    kind = TransactionKind.valueOf(row.kind),
+                    amount = Money.ofCentavos(row.centavos),
+                )
+            }
+        }
+
+    fun observeUsedCategoryIds(): Flow<Set<String>> =
+        transactionDao.observeUsedCategoryIds().map { it.toSet() }
 }

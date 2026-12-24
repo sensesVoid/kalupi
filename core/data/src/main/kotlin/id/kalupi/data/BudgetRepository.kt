@@ -1,23 +1,21 @@
 package id.kalupi.data
 
-import id.kalupi.data.mapper.toAccount
-import id.kalupi.data.mapper.toAllocation
 import id.kalupi.data.mapper.toCategory
 import id.kalupi.data.mapper.toEntity
 import id.kalupi.data.mapper.toPaySchedule
-import id.kalupi.data.mapper.toTransaction
+import id.kalupi.data.mapper.toAllocation
 import id.kalupi.database.dao.AccountBalance
 import id.kalupi.database.dao.AccountDao
 import id.kalupi.database.dao.AllocationDao
+import id.kalupi.database.dao.CategoryAmount
 import id.kalupi.database.dao.CategoryDao
+import id.kalupi.database.dao.CategoryEnvelopeTotal
+import id.kalupi.database.dao.InvalidTransactionRow
 import id.kalupi.database.dao.PayScheduleDao
 import id.kalupi.database.dao.TransactionDao
-import id.kalupi.database.entity.AccountEntity
 import id.kalupi.database.entity.AllocationEntity
 import id.kalupi.database.entity.CategoryEntity
 import id.kalupi.database.entity.PayScheduleEntity
-import id.kalupi.database.entity.TransactionEntity
-import id.kalupi.domain.envelope.EnvelopeEngine
 import id.kalupi.domain.schedule.DefaultPayScheduleCalculator
 import id.kalupi.model.Allocation
 import id.kalupi.model.Category
@@ -25,14 +23,12 @@ import id.kalupi.model.EnvelopeType
 import id.kalupi.model.Money
 import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.PaySchedule
-import id.kalupi.model.SignRules
-import id.kalupi.model.TransactionKind
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 enum class HomeState {
@@ -50,6 +46,13 @@ data class HomeSnapshot(
 )
 
 data class EnvelopeRow(val category: Category, val available: Money, val assigned: Money = Money.ZERO)
+
+private data class HomeTransactionData(
+    val activity: List<CategoryEnvelopeTotal>,
+    val invalidCreditLine: List<InvalidTransactionRow>,
+    val trailingExpense: List<CategoryAmount>,
+    val usedAccountIds: List<String>,
+)
 
 class BudgetRepository(
     private val accountDao: AccountDao,
@@ -71,23 +74,23 @@ class BudgetRepository(
         payScheduleDao.observeAll().map { rows -> rows.map { it.toPaySchedule() } }
 
     // One row per category with the cumulative available amount. Every Plan screen reads this.
+    // Summed in SQL so a 100k ledger never materialises every transaction row.
     fun observeEnvelopes(): Flow<List<EnvelopeRow>> = combine(
         categoryDao.observeAll(),
         allocationDao.observeAll(),
-        transactionDao.observeAll(),
-    ) { categoryRows, allocationRows, transactionRows ->
-        val allocations = allocationRows.map { it.toAllocation() }
-        val transactions = transactionRows.map { it.toTransaction() }
+        transactionDao.observeEnvelopeTotals(),
+    ) { categoryRows, allocationRows, activityRows ->
+        val assignedByCategory = assignedByCategory(allocationRows)
+        val activityByCategory = activityRows.associate { it.categoryId to Money.ofCentavos(it.centavos) }
         categoryRows.map { row ->
             val category = row.toCategory()
-            val assigned = allocations
-                .filter { it.categoryId == category.id }
-                .fold(Money.ZERO) { total, allocation -> total + allocation.assigned }
-            EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions), assigned)
+            val assigned = assignedByCategory[category.id] ?: Money.ZERO
+            val available = assigned + (activityByCategory[category.id] ?: Money.ZERO)
+            EnvelopeRow(category, available, assigned)
         }.filterNot { it.category.archived }
     }
 
-    // Archiving with money is blocked (spec §7.5): the balance must move first. One read of the
+    // Archiving with money is blocked (spec 7.5): the balance must move first. One read of the
     // envelopes flow gives the category and its available amount from the same emission.
     suspend fun archiveCategory(id: String) {
         val row = observeEnvelopes().first().singleOrNull { it.category.id == id } ?: error("unknown category $id")
@@ -116,73 +119,70 @@ class BudgetRepository(
         payScheduleDao.insert(schedule.toEntity())
     }
 
-    fun observeHome(): Flow<HomeSnapshot> = combine(
-        combine(accountDao.observeBalances(), accountDao.observeAll()) { balances, accounts ->
-            balances to accounts
-        },
-        transactionDao.observeAll(),
-        categoryDao.observeAll(),
-        allocationDao.observeAll(),
-        payScheduleDao.observeAll(),
-    ) { (balances, accounts), transactions, categories, allocations, schedules ->
-        snapshot(balances, accounts, transactions, categories, allocations, schedules)
-    }.flowOn(Dispatchers.Default) // mapping and engine math leave the collector's thread (Main in UI)
+    // Home only needs aggregates: signed balances, envelope totals, trailing spend, and one
+    // fail-closed validation probe. No query loads the transaction table into memory.
+    fun observeHome(): Flow<HomeSnapshot> {
+        val trailingTo = today()
+        val trailingFrom = trailingTo.minusDays(TRAILING_HOME_DAYS)
+        val transactionFlow = combine(
+            transactionDao.observeEnvelopeTotals(),
+            transactionDao.observeInvalidCreditLineTransaction(),
+            transactionDao.observeExpenseByCategory(trailingFrom.toString(), trailingTo.toString()),
+            transactionDao.observeUsedAccountIds(),
+        ) { activity, invalidCreditLine, trailingExpense, usedAccountIds ->
+            HomeTransactionData(activity, invalidCreditLine, trailingExpense, usedAccountIds)
+        }
+        return combine(
+            accountDao.observeBalances(),
+            categoryDao.observeAll(),
+            allocationDao.observeAll(),
+            transactionFlow,
+            payScheduleDao.observeAll(),
+        ) { balances, categoryRows, allocationRows, transactionData, scheduleRows ->
+            validateTransactions(balances, transactionData)
+            snapshot(balances, categoryRows, allocationRows, transactionData, scheduleRows, trailingTo)
+        }.flowOn(Dispatchers.Default)
+    }
 
     private fun snapshot(
         balances: List<AccountBalance>,
-        accountEntities: List<AccountEntity>,
-        transactionEntities: List<TransactionEntity>,
-        categoryEntities: List<CategoryEntity>,
-        allocationEntities: List<AllocationEntity>,
-        scheduleEntities: List<PayScheduleEntity>,
+        categoryRows: List<CategoryEntity>,
+        allocationRows: List<AllocationEntity>,
+        transactionData: HomeTransactionData,
+        scheduleRows: List<PayScheduleEntity>,
+        todayDate: LocalDate,
     ): HomeSnapshot {
-        val transactions = transactionEntities.map { it.toTransaction() }
-        // Fail closed before any figure is computed: the SQL balance would happily count an
-        // impossible account/kind pair (e.g. INCOME on a credit line) that Ledger.balance rejects.
-        val accountsById = accountEntities.map { it.toAccount() }.associateBy { it.id }
-        for (tx in transactions) {
-            val account = accountsById[tx.accountId]
-                ?: throw IllegalArgumentException(
-                    "transaction ${tx.id} references unknown account ${tx.accountId}",
-                )
-            val result = SignRules.validate(account.type, tx.kind)
-            require(result.isSuccess) { "transaction ${tx.id}: ${result.exceptionOrNull()?.message}" }
-        }
-        val categories = categoryEntities.map { it.toCategory() }
-        val allocations = allocationEntities.map { it.toAllocation() }
         val netCashable = Money.ofCentavos(balances.sumOf { it.centavos })
-        // Derived, never accumulated. Allocations are read in full (unfiltered) because
-        // EnvelopeEngine.available sums all periods; the write path is guarded instead —
-        // addAllocation rejects any period other than the open one.
-        val readyToAssign = netCashable - EnvelopeEngine.totalAvailable(categories, allocations, transactions)
-        val safeToSpend = EnvelopeEngine.safeToSpend(categories, allocations, transactions)
+        val assignedByCategory = assignedByCategory(allocationRows)
+        val activityByCategory = transactionData.activity.associate { it.categoryId to Money.ofCentavos(it.centavos) }
+        val envelopeRows = categoryRows.map { row ->
+            val category = row.toCategory()
+            val assigned = assignedByCategory[category.id] ?: Money.ZERO
+            val available = assigned + (activityByCategory[category.id] ?: Money.ZERO)
+            EnvelopeRow(category, available, assigned)
+        }
+        val totalAvailable = envelopeRows.fold(Money.ZERO) { total, row -> total + row.available }
+        val readyToAssign = netCashable - totalAvailable
+        val safeToSpend = envelopeRows
+            .filter { it.category.envelopeType == EnvelopeType.SPENDABLE }
+            .fold(Money.ZERO) { total, row -> total + row.available }
         // Phase 1 stores one active schedule row; if several exist the latest effectiveFrom wins.
         // shortcut: nextPayday is as of the last DB write, refresh at midnight when the UI exists.
-        val todayDate = today()
-        val schedule = scheduleEntities.map { it.toPaySchedule() }.maxByOrNull { it.effectiveFrom }
+        val schedule = scheduleRows.map { it.toPaySchedule() }.maxByOrNull { it.effectiveFrom }
         val nextPayday = schedule?.let { DefaultPayScheduleCalculator(it).nextPayday(todayDate) }
         // Mirror observeEnvelopes per category, then keep the most negative available row.
-        val worstEnvelope = categories
-            .filterNot { it.archived }
-            .map { category ->
-                val assigned = allocations
-                    .filter { it.categoryId == category.id }
-                    .fold(Money.ZERO) { total, allocation -> total + allocation.assigned }
-                EnvelopeRow(category, EnvelopeEngine.available(category, allocations, transactions), assigned)
-            }
+        val worstEnvelope = envelopeRows
+            .filterNot { it.category.archived }
             .filter { it.available.isNegative() }
             .minByOrNull { it.available }
-        val categoriesById = categories.associateBy { it.id }
-        val trailingStart = todayDate.minusDays(30)
-        val trailing30DaySpend = transactions
-            .filter { tx ->
-                tx.kind == TransactionKind.EXPENSE &&
-                    categoriesById[tx.categoryId]?.envelopeType == EnvelopeType.SPENDABLE &&
-                    !tx.date.isBefore(trailingStart) &&
-                    !tx.date.isAfter(todayDate)
-            }
-            .fold(Money.ZERO) { total, tx -> total + tx.amount }
-        // Spec §7.10 order: deficit (netCashable < 0) is reported before over-assignment.
+        val spendableCategoryIds = envelopeRows
+            .filter { it.category.envelopeType == EnvelopeType.SPENDABLE }
+            .map { it.category.id }
+            .toSet()
+        val trailing30DaySpend = transactionData.trailingExpense
+            .filter { it.categoryId in spendableCategoryIds }
+            .fold(Money.ZERO) { total, row -> total + Money.ofCentavos(row.centavos) }
+        // Spec 7.10 order: deficit (netCashable < 0) is reported before over-assignment.
         val state = when {
             netCashable.isNegative() -> HomeState.DEFICIT
             readyToAssign.isNegative() -> HomeState.OVER_ASSIGNED
@@ -197,5 +197,24 @@ class BudgetRepository(
             worstEnvelope = worstEnvelope,
             trailing30DaySpend = trailing30DaySpend,
         )
+    }
+
+    private fun assignedByCategory(rows: List<AllocationEntity>): Map<String, Money> =
+        rows.groupBy { it.categoryId }.mapValues { (_, allocations) ->
+            allocations.fold(Money.ZERO) { total, row -> total + Money.ofCentavos(row.assignedCentavos) }
+        }
+
+    private fun validateTransactions(balances: List<AccountBalance>, data: HomeTransactionData) {
+        val knownAccountIds = balances.map { it.accountId }.toSet()
+        val unknownAccountId = data.usedAccountIds.firstOrNull { it !in knownAccountIds }
+        if (unknownAccountId != null) {
+            throw IllegalArgumentException("transaction references unknown account $unknownAccountId")
+        }
+        val bad = data.invalidCreditLine.firstOrNull() ?: return
+        throw IllegalArgumentException("transaction ${bad.id}: ${bad.kind} is not valid on a credit line")
+    }
+
+    private companion object {
+        const val TRAILING_HOME_DAYS = 30L
     }
 }
