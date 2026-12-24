@@ -1,0 +1,66 @@
+package id.kalupi.budgets
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.room.Room
+import id.kalupi.data.BudgetRepository
+import id.kalupi.data.PeriodRepository
+import id.kalupi.database.KalupiDatabase
+import id.kalupi.design.KalupiTheme
+import java.time.LocalDate
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PlanEmptyStateTest {
+
+    @get:Rule val compose = createComposeRule()
+
+    private lateinit var db: KalupiDatabase
+    private lateinit var viewModel: PlanViewModel
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), KalupiDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val budgetRepository = BudgetRepository(
+            db.accountDao(),
+            db.transactionDao(),
+            db.categoryDao(),
+            db.allocationDao(),
+            db.payScheduleDao(),
+        )
+        viewModel = PlanViewModel(
+            periodRepository = PeriodRepository(db),
+            budgetRepository = budgetRepository,
+            today = { LocalDate.of(2026, 12, 20) },
+        )
+    }
+
+    @After fun tearDown() {
+        viewModel.close()
+        db.close()
+    }
+
+    @Test fun `the plan list shows its empty state`() {
+        compose.setContent {
+            KalupiTheme {
+                PlanRoute(viewModel, schedule = null)
+            }
+        }
+        val text = "Add a category in Settings and your envelopes will show up here"
+        compose.waitUntil(timeoutMillis = 15_000) {
+            compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text, substring = true).assertIsDisplayed()
+    }
+}

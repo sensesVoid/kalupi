@@ -75,7 +75,11 @@ fun AccountsScreen(viewModel: AccountsViewModel, onBack: () -> Unit) {
                                 onClick = {
                                     scope.launch {
                                         viewModel.archive(row.account.id)
-                                            .onFailure { archiveError = it.message ?: "cannot archive" }
+                                            .onFailure {
+                                                archiveError = it.message ?:
+                                                    "This account could not be archived. Its balance may not be zero yet. " +
+                                                        "Bring it to zero and try again."
+                                            }
                                     }
                                 },
                             ) {

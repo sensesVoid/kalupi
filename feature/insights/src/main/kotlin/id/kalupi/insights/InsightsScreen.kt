@@ -58,7 +58,7 @@ fun InsightsScreen(
         )
         if (insightsState.empty) {
             Text(
-                "No insights yet. Add income, spending or a debt and your charts will appear here.",
+                "Wala pang insights. Add income, spending or a debt and your charts will appear here.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

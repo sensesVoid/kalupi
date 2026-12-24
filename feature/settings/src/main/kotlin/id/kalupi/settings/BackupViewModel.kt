@@ -58,7 +58,9 @@ class BackupViewModel(
                 val archive = BackupCodec.encrypt(payload, passphrase)
                 val stream = contentResolver.openOutputStream(uri)
                 if (stream == null) {
-                    _state.value = BackupState.Error("The backup file could not be written.")
+                    _state.value = BackupState.Error(
+                        "The backup file could not be written. Choose a different place to save it and try again.",
+                    )
                     return@launch
                 }
                 stream.use { it.write(archive) }
@@ -66,7 +68,9 @@ class BackupViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupException) {
-                _state.value = BackupState.Error(e.message ?: "The backup could not be created.")
+                _state.value = BackupState.Error(
+                    e.message ?: "The backup could not be created. Choose a different place to save it and try again.",
+                )
             } catch (e: Exception) {
                 _state.value = BackupState.Error("The backup could not be saved. Check the file and try again.")
             } finally {
@@ -87,7 +91,9 @@ class BackupViewModel(
             try {
                 val archive = contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 if (archive == null) {
-                    _state.value = BackupState.Error("The backup file could not be read.")
+                    _state.value = BackupState.Error(
+                        "The backup file could not be read. Choose the backup file again and try again.",
+                    )
                     return@launch
                 }
                 val payload = BackupCodec.decrypt(archive, passphrase)
@@ -96,9 +102,15 @@ class BackupViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupException) {
-                _state.value = BackupState.Error(e.message ?: "The backup could not be restored.")
+                _state.value = BackupState.Error(
+                    e.message ?: "The backup could not be restored. Nothing on this device was changed. " +
+                        "Check the passphrase and file, then try again.",
+                )
             } catch (e: Exception) {
-                _state.value = BackupState.Error("The backup could not be restored. Nothing on this device was changed.")
+                _state.value = BackupState.Error(
+                    "The backup could not be restored. Nothing on this device was changed. " +
+                        "Check the passphrase and file, then try again.",
+                )
             } finally {
                 passphrase.zero()
             }

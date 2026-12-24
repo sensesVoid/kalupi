@@ -90,7 +90,7 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenD
             if (state.groups.isEmpty()) {
                 item {
                     Text(
-                        "No envelopes yet. Add a category in Settings.",
+                        "Wala pang laman. Add a category in Settings and your envelopes will show up here.",
                         Modifier.padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -178,7 +178,9 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenD
                         scope.launch {
                             try {
                                 viewModel.closePeriod(currentSchedule)
-                                    .onFailure { closeError = it.message ?: "Could not close period" }
+                                    .onFailure {
+                                        closeError = it.message ?: "Could not close the period. Check the period and try again."
+                                    }
                                     .onSuccess {
                                         showCloseConfirm = false
                                         closeError = null
@@ -314,7 +316,7 @@ private fun AssignDialog(row: EnvelopeRow, viewModel: PlanViewModel, onDismiss: 
                     scope.launch {
                         try {
                             viewModel.assign(row.category.id, parsed)
-                                .onFailure { error = it.message ?: "Could not assign" }
+                                .onFailure { error = it.message ?: "Could not assign the money. Check the amount and try again." }
                                 .onSuccess { onDismiss() }
                         } finally {
                             busy = false
@@ -410,7 +412,9 @@ private fun MoveMoneyDialog(
                     scope.launch {
                         try {
                             viewModel.move(row.category.id, target, parsed)
-                                .onFailure { error = it.message ?: "Could not move money" }
+                                .onFailure {
+                                    error = it.message ?: "Could not move the money. Check the amount and envelope, then try again."
+                                }
                                 .onSuccess { onDismiss() }
                         } finally {
                             busy = false
@@ -469,7 +473,9 @@ private fun CoverOverspendDialog(
                     scope.launch {
                         try {
                             viewModel.resolveOverspend(row.category.id, source)
-                                .onFailure { error = it.message ?: "Could not cover overspend" }
+                                .onFailure {
+                                    error = it.message ?: "Could not cover the overspend. Choose another envelope and try again."
+                                }
                                 .onSuccess { onDismiss() }
                         } finally {
                             busy = false

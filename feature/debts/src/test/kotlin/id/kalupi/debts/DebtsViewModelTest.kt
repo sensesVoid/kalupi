@@ -68,7 +68,8 @@ class DebtsViewModelTest {
 
     @Test fun `a card without a debt row still lists and asks for terms`() = runBlocking {
         card()
-        val state = await { it.creditLines.isNotEmpty() }
+        // Balance arrives on a later emission than the account row, so wait for it too.
+        val state = await { it.creditLines.singleOrNull()?.balance == Money.ofPesos(500) }
         val row = state.creditLines.single()
         assertTrue(row.needsTerms)
         assertNull(row.debt)

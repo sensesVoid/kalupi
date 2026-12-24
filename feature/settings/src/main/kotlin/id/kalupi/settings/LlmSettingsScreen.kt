@@ -81,7 +81,7 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
             singleLine = true,
             isError = state.errorField == LlmSettingsErrorField.MODEL,
             supportingText = if (state.errorField == LlmSettingsErrorField.MODEL) {
-                { Text("Model is required") }
+                { Text("Enter the model name from your provider") }
             } else {
                 null
             },
@@ -96,7 +96,7 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
             singleLine = true,
             isError = state.errorField == LlmSettingsErrorField.API_KEY,
             supportingText = if (state.errorField == LlmSettingsErrorField.API_KEY) {
-                { Text("API key is required") }
+                { Text("Enter your API key") }
             } else {
                 null
             },

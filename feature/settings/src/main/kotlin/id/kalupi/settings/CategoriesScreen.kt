@@ -54,7 +54,7 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
         }
         if (state.categories.isEmpty()) {
             Text(
-                "No envelopes yet. Add the ones you spend from.",
+                "Wala pang laman. Add a category here and it will show up as an envelope.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -78,7 +78,11 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
                                 onClick = {
                                     scope.launch {
                                         viewModel.archive(row.category.id)
-                                            .onFailure { archiveError = it.message ?: "cannot archive" }
+                                            .onFailure {
+                                                archiveError = it.message ?:
+                                                    "This envelope could not be archived. Its available amount may not be zero yet. " +
+                                                        "Bring it to zero and try again."
+                                            }
                                     }
                                 },
                             ) {

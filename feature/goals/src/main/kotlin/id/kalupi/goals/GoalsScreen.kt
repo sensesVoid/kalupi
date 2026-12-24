@@ -59,7 +59,7 @@ private fun GoalsScreen(viewModel: GoalsViewModel, onOpenPlan: () -> Unit) {
         }
         if (state.rows.isEmpty()) {
             Text(
-                "No goals yet. A category with a target becomes a goal.",
+                "Wala pang goals. Add a target to a category in Settings and it will show up here.",
                 Modifier.padding(24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -170,7 +170,9 @@ private fun GoalEditDialog(row: GoalRow, viewModel: GoalsViewModel, onDismiss: (
                     scope.launch {
                         try {
                             viewModel.updateGoal(row.category, targetValue, dateValue)
-                                .onFailure { error = it.message ?: "Could not save the goal" }
+                                .onFailure {
+                                    error = it.message ?: "Could not save the goal. Check the target and date, then try again."
+                                }
                                 .onSuccess { onDismiss() }
                         } catch (e: CancellationException) {
                             throw e

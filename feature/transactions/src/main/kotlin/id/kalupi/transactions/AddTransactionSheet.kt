@@ -175,12 +175,16 @@ fun AddTransactionSheet(viewModel: AddTransactionViewModel, onDismiss: () -> Uni
                             try {
                                 viewModel.save().fold(
                                     onSuccess = { onDismiss() },
-                                    onFailure = { saveError = it.message ?: it.toString() },
+                                    onFailure = {
+                                        saveError = it.message ?:
+                                            "Could not save the transaction. Check the amount, account and category, then try again."
+                                    },
                                 )
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                saveError = e.message ?: e.toString()
+                                saveError = e.message ?:
+                                    "Could not save the transaction. Check the amount, account and category, then try again."
                             }
                         }
                     },

@@ -61,7 +61,7 @@ private fun DebtsScreen(viewModel: DebtsViewModel, onOpenPlan: () -> Unit) {
         }
         if (state.creditLines.isEmpty() && state.termLoans.isEmpty()) {
             Text(
-                "No debts yet. Add a credit card account in Settings, or a term loan here.",
+                "Wala pang debts. Add a credit card account in Settings, or a term loan here, and it will show up here.",
                 Modifier.padding(24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -226,7 +226,7 @@ private fun TermsDialog(row: CreditLineRow, viewModel: DebtsViewModel, onDismiss
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            error = e.message ?: e.toString()
+                            error = e.message ?: "Could not save the terms. Check the rate, payment and due day, then try again."
                         } finally {
                             busy = false
                         }

@@ -69,7 +69,9 @@ class ImportViewModel(
                 }
             }.onFailure { e ->
                 if (e is CancellationException) throw e
-                _state.update { it.copy(message = "Could not load accounts: ${e.message}") }
+                _state.update {
+                    it.copy(message = "Could not load accounts: ${e.message}. Close and reopen Import, then try again.")
+                }
             }
         }
     }
@@ -134,7 +136,12 @@ class ImportViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(message = "Could not preview: ${e.message}") }
+                _state.update {
+                    it.copy(
+                        message = "Could not preview the file: ${e.message}. " +
+                            "Check the date and amount columns, then try again.",
+                    )
+                }
             }
         }
     }
@@ -161,7 +168,9 @@ class ImportViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(isBusy = false, message = "Import failed: ${e.message}") }
+                _state.update {
+                    it.copy(isBusy = false, message = "Import failed: ${e.message}. Check the mapping, then try again.")
+                }
             }
         }
     }
@@ -179,7 +188,7 @@ class ImportViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(isBusy = false, message = "Undo failed: ${e.message}") }
+                _state.update { it.copy(isBusy = false, message = "Undo failed: ${e.message}. Try again.") }
             }
         }
     }

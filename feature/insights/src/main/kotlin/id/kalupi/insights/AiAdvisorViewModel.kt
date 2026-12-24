@@ -69,7 +69,9 @@ class AiAdvisorViewModel(
     suspend fun apply(suggestion: AiSuggestion) {
         val openPeriodId = periodRepository.observeOpenPeriod().firstOrNull()?.id
         if (openPeriodId == null) {
-            _state.value = AiAdvisorState.Error("Open a budget period first")
+            _state.value = AiAdvisorState.Error(
+                "No budget period is open yet. Open Plan to start one, then try applying again.",
+            )
             return
         }
         try {
@@ -83,7 +85,9 @@ class AiAdvisorViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.value = AiAdvisorState.Error(e.message ?: "Could not apply the suggestion")
+            _state.value = AiAdvisorState.Error(
+                e.message ?: "Could not apply the suggestion. Your envelopes were not changed.",
+            )
         }
     }
 
@@ -123,17 +127,25 @@ class AiAdvisorViewModel(
         val reply = client.complete(AiPrompt.build(context))
         AiSuggestionParser.parse(reply, context.envelopes.map { it.id }.toSet()).fold(
             onSuccess = { AiAdvisorState.Suggestions(it) },
-            onFailure = { AiAdvisorState.Error(it.message ?: "The AI reply could not be read") },
+            onFailure = {
+                AiAdvisorState.Error(
+                    it.message ?: "The AI reply could not be read. Try again, or check your provider in Settings.",
+                )
+            },
         )
     } catch (e: LlmException) {
-        AiAdvisorState.Error(e.message ?: "AI provider error")
+        AiAdvisorState.Error(
+            e.message ?: "The AI provider returned an error. Check your key and provider in Settings, then try again.",
+        )
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
         // Offline or unreachable: explain it instead of showing the socket message.
         AiAdvisorState.Error("No connection to your AI provider. Check your network and try again.")
     } catch (e: Exception) {
-        AiAdvisorState.Error(e.message ?: "Unexpected error during analysis")
+        AiAdvisorState.Error(
+            e.message ?: "The analysis could not finish. Try again, or check your provider in Settings.",
+        )
     }
 
     /** Builds the validated summary sent to the provider: figures and names, never raw transactions. */

@@ -57,7 +57,7 @@ fun MarketPricesScreen(viewModel: MarketPricesViewModel, onBack: () -> Unit) {
         }
         if (items.isEmpty()) {
             Text(
-                "Wala pang laman. Add a product, then record what it costs.",
+                "Wala pang laman. Add a product, then record what it costs and the latest price will show up here.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

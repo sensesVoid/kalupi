@@ -53,7 +53,8 @@ private fun ImportScreen(viewModel: ImportViewModel, onBack: () -> Unit) {
             fileError = null
             viewModel.loadCsv(text)
         } catch (e: Exception) {
-            fileError = e.message ?: e.toString()
+            val detail = (e.message ?: "The file could not be read").trimEnd('.')
+            fileError = "$detail. Choose a CSV file and try again."
         }
     }
 

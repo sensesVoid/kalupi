@@ -76,7 +76,10 @@ private fun QuarantineScreen(
         }
         state.error?.let { error ->
             Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                Text("Something went wrong", color = MaterialTheme.colorScheme.error)
+                Text(
+                    "Could not load or update the review queue. Try again, or reopen this screen.",
+                    color = MaterialTheme.colorScheme.error,
+                )
                 Text(
                     error,
                     style = MaterialTheme.typography.bodySmall,
@@ -86,8 +89,8 @@ private fun QuarantineScreen(
         }
         if (state.rows.isEmpty()) {
             Text(
-                "No notifications to review yet. Parsed bank and wallet notifications " +
-                    "will appear here for you to confirm.",
+                "Wala pang naka-queue. Parsed bank and wallet notifications " +
+                    "will show up here for you to confirm.",
                 Modifier.padding(24.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

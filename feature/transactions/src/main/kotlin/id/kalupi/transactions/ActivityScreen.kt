@@ -103,9 +103,10 @@ private fun ActivityScreen(viewModel: ActivityViewModel, onOpenQuarantine: () ->
             item {
                 Text(
                     if (state.filter.isActive) {
-                        "No transactions match this filter."
+                        "Walang tugma sa filter. No transactions match this filter. " +
+                            "Clear the filter to see everything again."
                     } else {
-                        "No transactions yet. Add one with the + button."
+                        "Wala pang laman. Your transactions will show up here once you add one with the + button."
                     },
                     Modifier.padding(24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
