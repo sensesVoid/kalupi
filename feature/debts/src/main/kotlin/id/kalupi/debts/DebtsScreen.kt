@@ -3,6 +3,7 @@ package id.kalupi.debts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,7 +60,7 @@ private fun DebtsScreen(viewModel: DebtsViewModel, onOpenPlan: () -> Unit) {
             Text(
                 "Debts",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
             )
         }
         if (state.creditLines.isEmpty() && state.termLoans.isEmpty()) {
@@ -82,7 +86,7 @@ private fun DebtsScreen(viewModel: DebtsViewModel, onOpenPlan: () -> Unit) {
                     balance = row.balance,
                     projection = row.projection,
                     hint = null,
-                    onClick = {},
+                    onClick = null,
                 )
             }
         }
@@ -103,13 +107,16 @@ private fun DebtRow(
     balance: Money,
     projection: DebtProjection?,
     hint: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
+    // A null onClick means the row does nothing (term loans): no clickable semantics for a dead action.
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .defaultMinSize(minHeight = 48.dp)
+        .then(if (onClick != null) Modifier.clickable(onClickLabel = "Set terms for $name", onClick = onClick) else Modifier)
+        .padding(horizontal = 16.dp, vertical = 12.dp)
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        rowModifier,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,6 +127,9 @@ private fun DebtRow(
                     MaterialTheme.colorScheme.error
                 } else {
                     MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier.semantics {
+                    contentDescription = "Balance ${MoneyFormatter.format(balance)} for $name"
                 },
             )
         }

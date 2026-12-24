@@ -3,6 +3,7 @@ package id.kalupi.goals
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,7 +58,7 @@ private fun GoalsScreen(viewModel: GoalsViewModel, onOpenPlan: () -> Unit) {
             Text(
                 "Goals",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
             )
         }
         if (state.rows.isEmpty()) {
@@ -85,7 +89,8 @@ private fun GoalRowItem(row: GoalRow, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClickLabel = "Edit goal ${row.name}", onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -97,6 +102,10 @@ private fun GoalRowItem(row: GoalRow, onClick: () -> Unit) {
                     MaterialTheme.colorScheme.error
                 } else {
                     MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier.semantics {
+                    contentDescription =
+                        "Available ${MoneyFormatter.format(row.available)} of ${MoneyFormatter.format(row.target)} for ${row.name}"
                 },
             )
         }

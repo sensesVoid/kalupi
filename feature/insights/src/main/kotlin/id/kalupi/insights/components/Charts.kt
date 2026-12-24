@@ -25,7 +25,9 @@ import id.kalupi.model.MoneyFormatter
 private val CHART_HEIGHT = 160.dp
 
 // Hand-rolled Canvas charts (P4-5): no charting dependency. Every chart carries a visible
-// text summary of its values, so colour is never the only carrier of meaning.
+// text summary of its values, so colour is never the only carrier of meaning. The whole chart
+// also merges into one semantics node whose content description is that same data-driven
+// summary, so a screen reader hears the figures once instead of the legend and axis labels.
 
 @Composable
 fun IncomeExpenseBarChart(points: List<MonthPoint>, modifier: Modifier = Modifier) {
@@ -33,7 +35,7 @@ fun IncomeExpenseBarChart(points: List<MonthPoint>, modifier: Modifier = Modifie
     val expenseColor = MaterialTheme.colorScheme.error
     val axisColor = MaterialTheme.colorScheme.outline
     val summary = incomeExpenseSummary(points)
-    Column(modifier) {
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = summary }) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Income", color = incomeColor, style = MaterialTheme.typography.labelMedium)
             Text("Expense", color = expenseColor, style = MaterialTheme.typography.labelMedium)
@@ -44,8 +46,7 @@ fun IncomeExpenseBarChart(points: List<MonthPoint>, modifier: Modifier = Modifie
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(CHART_HEIGHT)
-                    .semantics { contentDescription = summary },
+                    .height(CHART_HEIGHT),
             ) {
                 val maxCentavos = points.maxOfOrNull { maxOf(it.income.centavos, it.expense.centavos) } ?: 0L
                 drawLine(
@@ -87,7 +88,7 @@ fun DebtLineChart(points: List<MonthPoint>, modifier: Modifier = Modifier) {
     val lineColor = MaterialTheme.colorScheme.error
     val axisColor = MaterialTheme.colorScheme.outline
     val summary = debtSummary(points)
-    Column(modifier) {
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = summary }) {
         Text("Debt", color = lineColor, style = MaterialTheme.typography.labelMedium)
         if (points.isEmpty()) {
             Text("No data for this chart yet.", style = MaterialTheme.typography.bodySmall)
@@ -95,8 +96,7 @@ fun DebtLineChart(points: List<MonthPoint>, modifier: Modifier = Modifier) {
             Canvas(
                 Modifier
                     .fillMaxWidth()
-                    .height(CHART_HEIGHT)
-                    .semantics { contentDescription = summary },
+                    .height(CHART_HEIGHT),
             ) {
                 drawLine(
                     color = axisColor,

@@ -3,6 +3,8 @@
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +56,11 @@ fun AccountsScreen(viewModel: AccountsViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
-            Text("Accounts", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Accounts",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showAdd = true }) { Text("Add") }
         }
@@ -72,6 +80,7 @@ fun AccountsScreen(viewModel: AccountsViewModel, onBack: () -> Unit) {
                             Text(MoneyFormatter.format(row.balance))
                             IconButton(
                                 enabled = row.balance.isZero(),
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                                 onClick = {
                                     scope.launch {
                                         viewModel.archive(row.account.id)
@@ -139,6 +148,7 @@ private fun AddAccountDialog(onDismiss: () -> Unit, onAdd: (String, AccountType,
                             selected = type == candidate,
                             onClick = { type = candidate },
                             label = { Text(candidate.label()) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
                     }
                 }

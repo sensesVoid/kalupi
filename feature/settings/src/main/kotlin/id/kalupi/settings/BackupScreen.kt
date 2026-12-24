@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -78,7 +80,7 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
             Text(
                 "Backup & restore",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
             )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -92,7 +94,11 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
         ) {
             if (!warningAcknowledged) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Keep your passphrase safe", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Keep your passphrase safe",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
                     Text(
                         "If you lose this passphrase, nobody can recover your backup — " +
                             "not even Kalupi. There is no reset and no recovery. " +
@@ -107,7 +113,11 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                 }
             }
 
-            Text("Create a backup", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Create a backup",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(
                 "An encrypted file that you keep yourself — nothing is uploaded. " +
                     "I-save ito sa lugar na mapagkakatiwalaan mo.",
@@ -142,7 +152,11 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Text("Restore a backup", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Restore a backup",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(
                 "Restoring replaces what is on this device with the backup's contents. " +
                     "Restorse lang kapag sigurado ka na.",

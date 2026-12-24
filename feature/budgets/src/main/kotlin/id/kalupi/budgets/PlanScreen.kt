@@ -2,7 +2,9 @@ package id.kalupi.budgets
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +75,7 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenD
             Text(
                 "To assign " + MoneyFormatter.format(state.readyToAssign),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             TextButton(
                 onClick = {
@@ -102,7 +107,11 @@ private fun PlanScreen(viewModel: PlanViewModel, schedule: PaySchedule?, onOpenD
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(group.type.label(), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            group.type.label(),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.semantics { heading() },
+                        )
                         Spacer(Modifier.weight(1f))
                         Text(
                             MoneyFormatter.format(group.total),
@@ -224,7 +233,8 @@ private fun EnvelopeRowItem(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(onClickLabel = "Assign money to ${row.category.name}", onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,9 +246,16 @@ private fun EnvelopeRowItem(
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
+                    modifier = Modifier.semantics {
+                        contentDescription =
+                            "Available ${MoneyFormatter.format(row.available)} in ${row.category.name}"
+                    },
                 )
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Envelope actions")
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Actions for ${row.category.name}")
                 }
                 DropdownMenu(
                     expanded = menuExpanded,

@@ -111,7 +111,8 @@ fun KalupiApp(container: AppContainer) {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(destination.icon(), contentDescription = destination.label) },
+                                // The label below carries the meaning; the icon is decorative here.
+                                icon = { Icon(destination.icon(), contentDescription = null) },
                                 label = { Text(destination.label) },
                             )
                         }

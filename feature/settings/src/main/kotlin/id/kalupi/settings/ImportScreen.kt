@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,7 +70,7 @@ private fun ImportScreen(viewModel: ImportViewModel, onBack: () -> Unit) {
             Text(
                 "Import",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
             )
         }
 
@@ -141,6 +144,9 @@ private fun ImportScreen(viewModel: ImportViewModel, onBack: () -> Unit) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Amount ${MoneyFormatter.format(candidate.amount)}"
                                 },
                             )
                         }

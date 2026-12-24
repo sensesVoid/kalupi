@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,12 +33,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.model.MoneyFormatter
 import id.kalupi.model.SignRules
 import id.kalupi.model.Transaction
+import id.kalupi.model.TransactionKind
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
@@ -165,16 +170,19 @@ private fun DayHeader(group: DayGroup) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val dateLabel = group.date.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
         Text(
-            group.date.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
+            dateLabel,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.weight(1f))
         Text(
             MoneyFormatter.format(group.total),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { contentDescription = "Total for $dateLabel: ${MoneyFormatter.format(group.total)}" },
         )
     }
 }
@@ -191,7 +199,12 @@ private fun TransactionRow(row: ActivityRow, onEdit: () -> Unit, onDelete: () ->
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .combinedClickable(onClick = {}, onLongClick = { menuOpen = true })
+                    .defaultMinSize(minHeight = 48.dp)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClickLabel = "Show actions for ${transaction.payee.ifBlank { transaction.kind.name.lowercase() }}",
+                        onLongClick = { menuOpen = true },
+                    )
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -204,10 +217,14 @@ private fun TransactionRow(row: ActivityRow, onEdit: () -> Unit, onDelete: () ->
                     )
                 }
                 Spacer(Modifier.width(12.dp))
+                val signedText = (if (signed.isNegative()) "−" else "+") + MoneyFormatter.format(magnitude)
                 Text(
-                    text = (if (signed.isNegative()) "−" else "+") + MoneyFormatter.format(magnitude),
+                    text = signedText,
                     textAlign = TextAlign.End,
                     color = if (signed.isNegative()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics {
+                        contentDescription = "${transaction.kind.amountLabel()}, $signedText"
+                    },
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -229,4 +246,17 @@ private fun TransactionRow(row: ActivityRow, onEdit: () -> Unit, onDelete: () ->
             )
         }
     }
+}
+
+// Word for the coloured amount, so the sign and kind are announced, never colour alone.
+private fun TransactionKind.amountLabel(): String = when (this) {
+    TransactionKind.EXPENSE -> "Expense"
+    TransactionKind.INCOME -> "Income"
+    TransactionKind.REFUND -> "Refund"
+    TransactionKind.LOAN_PROCEEDS -> "Loan proceeds"
+    TransactionKind.DEBT_PAYMENT -> "Debt payment"
+    TransactionKind.TRANSFER_OUT -> "Transfer out"
+    TransactionKind.TRANSFER_IN -> "Transfer in"
+    TransactionKind.ADJUSTMENT_INCREASE -> "Adjustment increase"
+    TransactionKind.ADJUSTMENT_DECREASE -> "Adjustment decrease"
 }

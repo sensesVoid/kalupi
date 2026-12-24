@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import id.kalupi.domain.ai.AiAction
 import id.kalupi.domain.ai.AiSuggestion
@@ -46,7 +48,11 @@ fun AiAdvisorCard(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("AI advisor", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "AI advisor",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             when (state) {
                 AiAdvisorState.Idle -> IdleContent(onAnalyze)
                 is AiAdvisorState.SetupNeeded -> SetupContent(state.message)

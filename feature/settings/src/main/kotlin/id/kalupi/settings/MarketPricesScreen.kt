@@ -3,6 +3,8 @@ package id.kalupi.settings
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,7 +55,11 @@ fun MarketPricesScreen(viewModel: MarketPricesViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
-            Text("Market prices", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Market prices",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showAdd = true }) { Text("Add") }
         }
@@ -84,6 +92,7 @@ fun MarketPricesScreen(viewModel: MarketPricesViewModel, onBack: () -> Unit) {
                             }
                             IconButton(
                                 onClick = { scope.launch { viewModel.removeProduct(item.product.id) } },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                             ) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Remove ${item.product.name}")
                             }
@@ -159,6 +168,7 @@ private fun AddProductDialog(
                             selected = category == candidate,
                             onClick = { category = candidate },
                             label = { Text(candidate) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
                     }
                 }

@@ -2,6 +2,7 @@ package id.kalupi.transactions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +68,7 @@ fun AddTransactionSheet(viewModel: AddTransactionViewModel, onDismiss: () -> Uni
             Text(
                 if (state.isEditing) "Edit transaction" else "Add transaction",
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
             if (state.isTransferLocked) {
                 Text(
@@ -118,6 +122,7 @@ fun AddTransactionSheet(viewModel: AddTransactionViewModel, onDismiss: () -> Uni
                                     viewModel.setCategory(if (category.id == state.categoryId) null else category.id)
                                 },
                                 label = { Text(category.name) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             )
                         }
                     }

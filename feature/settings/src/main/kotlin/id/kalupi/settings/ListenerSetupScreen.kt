@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +45,7 @@ fun ListenerSetupScreen(
             Text(
                 "Notification access",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
             )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -65,6 +67,7 @@ fun ListenerSetupScreen(
                         "Listener appears inactive",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         "Kalupi is allowed to read notifications, but nothing has arrived " +
@@ -100,7 +103,11 @@ fun ListenerSetupScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Text("If notifications stop arriving", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "If notifications stop arriving",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(
                 "Xiaomi, OPPO, vivo and realme phones often stop apps running in the " +
                     "background. If Kalupi stops capturing, do this once:",

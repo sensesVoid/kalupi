@@ -3,6 +3,7 @@
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +45,11 @@ fun ScheduleScreen(viewModel: ScheduleViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
-            Text("Pay schedule", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Pay schedule",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
         }
         Text(
             "A budget period runs from one payday to the next.",
@@ -57,6 +64,7 @@ fun ScheduleScreen(viewModel: ScheduleViewModel, onBack: () -> Unit) {
                     selected = frequency == candidate,
                     onClick = { frequency = candidate },
                     label = { Text(candidate.name.lowercase().replace('_', ' ')) },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 )
             }
         }

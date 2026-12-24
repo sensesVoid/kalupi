@@ -15,6 +15,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import id.kalupi.data.LlmSettingsRepository
 
@@ -70,54 +72,54 @@ private fun SettingsHub(
         Text(
             "Settings",
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
         )
         ListItem(
             headlineContent = { Text("Accounts") },
             supportingContent = { Text("Cash, wallets, banks and cards") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onAccounts),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open accounts", onClick = onAccounts),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Categories") },
             supportingContent = { Text("The envelopes you spend from") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onCategories),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open categories", onClick = onCategories),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Pay schedule") },
             supportingContent = { Text("When your period starts and ends") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onSchedule),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open pay schedule", onClick = onSchedule),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Import") },
             supportingContent = { Text("Import CSV transactions") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onImport),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open import", onClick = onImport),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Backup & restore") },
             supportingContent = { Text("Encrypted backup you keep yourself") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onBackup),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open backup and restore", onClick = onBackup),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("AI provider") },
             supportingContent = { Text("Bring your own key for the AI advisor") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onAiProvider),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open AI provider settings", onClick = onAiProvider),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Market prices") },
             supportingContent = { Text("Your grocery basket and the prices you observe") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onMarketPrices),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open market prices", onClick = onMarketPrices),
         )
         HorizontalDivider()
         ListItem(
             headlineContent = { Text("Notification access") },
             supportingContent = { Text("Capture payments from bank and wallet notifications") },
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onNotificationAccess),
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open notification access settings", onClick = onNotificationAccess),
         )
         HorizontalDivider()
     }

@@ -22,6 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.domain.insight.Confidence
@@ -47,7 +50,11 @@ fun InsightsScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
-            Text("Insights", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Insights",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
         }
         AiAdvisorCard(
             state = state,
@@ -70,7 +77,11 @@ fun InsightsScreen(
             ChartCard("Debt over time") {
                 DebtLineChart(insightsState.debtOverTime)
             }
-            Text("Recommendations", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Recommendations",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             if (insightsState.insights.isEmpty()) {
                 Text(
                     "No recommendations right now. Your budget looks steady.",
@@ -98,7 +109,13 @@ private fun SpendableCard(state: InsightsUiState) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(MoneyFormatter.format(state.spendable), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                MoneyFormatter.format(state.spendable),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics {
+                    contentDescription = "Spendable ${MoneyFormatter.format(state.spendable)}"
+                },
+            )
             Text(
                 "Income ${MoneyFormatter.format(state.income)} · Expense ${MoneyFormatter.format(state.expense)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -115,7 +132,11 @@ private fun ChartCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
             content()
         }
     }

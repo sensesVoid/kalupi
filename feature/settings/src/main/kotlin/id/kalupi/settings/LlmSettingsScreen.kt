@@ -3,6 +3,7 @@ package id.kalupi.settings
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,7 +38,11 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
-            Text("AI provider", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "AI provider",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
         }
         Text(
             "When you ask for advice, Kalupi sends budget figures and envelope names to this " +
@@ -58,6 +65,7 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
                     selected = preset.baseUrl.isNotEmpty() && state.baseUrl == preset.baseUrl,
                     onClick = { viewModel.onPreset(preset) },
                     label = { Text(preset.name) },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 )
             }
         }

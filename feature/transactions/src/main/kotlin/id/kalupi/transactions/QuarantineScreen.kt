@@ -2,6 +2,7 @@ package id.kalupi.transactions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.model.Account
@@ -71,7 +75,7 @@ private fun QuarantineScreen(
             Text(
                 "Review notifications",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp).semantics { heading() },
             )
         }
         state.error?.let { error ->
@@ -139,7 +143,10 @@ private fun QuarantineRowItem(
         Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(candidateLine(row.candidate))
+        Text(
+            candidateLine(row.candidate),
+            modifier = Modifier.semantics { contentDescription = candidateDescription(row.candidate) },
+        )
         Text(
             learnedName?.let { "Category: $it" } ?: "No category learned yet — tap Edit to choose one",
             style = MaterialTheme.typography.bodySmall,
@@ -194,6 +201,7 @@ private fun QuarantineEditDialog(
                                 selected = category.id == categoryId,
                                 onClick = { categoryId = category.id },
                                 label = { Text(category.name) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             )
                         }
                     }
@@ -212,6 +220,7 @@ private fun QuarantineEditDialog(
                                 selected = account.id == accountId,
                                 onClick = { accountId = account.id },
                                 label = { Text(account.name) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             )
                         }
                     }
@@ -243,4 +252,15 @@ private fun candidateLine(candidate: QuarantineCandidate): String {
         date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
     }
     return "${MoneyFormatter.format(candidate.amount)} · ${candidate.merchant} · $dateLabel"
+}
+
+// Spoken form of the row: the amount gets its word label, not just its figure.
+private fun candidateDescription(candidate: QuarantineCandidate): String {
+    val date = candidate.postedAt.atZone(ZoneId.systemDefault()).toLocalDate()
+    val dateLabel = if (date == LocalDate.now()) {
+        "today"
+    } else {
+        date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    }
+    return "Expense ${MoneyFormatter.format(candidate.amount)} from ${candidate.merchant} on $dateLabel"
 }

@@ -2,6 +2,8 @@
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +32,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.model.EnvelopeType
@@ -48,7 +53,11 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("Back") }
-            Text("Categories", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Categories",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { showAdd = true }) { Text("Add") }
         }
@@ -72,9 +81,14 @@ fun CategoriesScreen(viewModel: CategoriesViewModel, onBack: () -> Unit) {
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
+                                modifier = Modifier.semantics {
+                                    contentDescription =
+                                        "Available ${MoneyFormatter.format(row.available)} in ${row.category.name}"
+                                },
                             )
                             IconButton(
                                 enabled = row.available.isZero(),
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                                 onClick = {
                                     scope.launch {
                                         viewModel.archive(row.category.id)
@@ -146,6 +160,7 @@ private fun AddCategoryDialog(
                             selected = type == candidate,
                             onClick = { type = candidate },
                             label = { Text(candidate.name.lowercase().replace('_', ' ')) },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
                     }
                 }
@@ -158,7 +173,13 @@ private fun AddCategoryDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Roll over")
                     Spacer(Modifier.weight(1f))
-                    Switch(checked = rollover, onCheckedChange = { rollover = it })
+                    Switch(
+                        checked = rollover,
+                        onCheckedChange = { rollover = it },
+                        modifier = Modifier
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .semantics { contentDescription = "Roll over" },
+                    )
                 }
                 if (type == EnvelopeType.GOAL) {
                     OutlinedTextField(

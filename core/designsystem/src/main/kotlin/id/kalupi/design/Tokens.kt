@@ -10,13 +10,15 @@ object KalupiTokens {
     val Forest = Color(0xFF14251E)
     val Ink = Color(0xFF1B2A22)
     val InkSecondary = Color(0xFF5A655C)
-    val InkMuted = Color(0xFF8A9188)
+    // InkMuted, AmberDeep and Success are darkened from spec §12 so small text on Canvas/Surface
+    // meets WCAG AA (4.5:1); see TokenContrastTest. Hues are unchanged, only value.
+    val InkMuted = Color(0xFF6C716A)
     val Amber = Color(0xFFD6A85D)
-    val AmberDeep = Color(0xFFA8823F)
+    val AmberDeep = Color(0xFF8A6B34)
     val Sage = Color(0xFFC6D9C9)
     val Line = Color(0xFFE9E4D6)
     val Danger = Color(0xFFB4462F)
-    val Success = Color(0xFF4C8460)
+    val Success = Color(0xFF447756)
 
     fun allColors(): List<Color> = listOf(
         Canvas, Surface, Forest, Ink, InkSecondary, InkMuted,
