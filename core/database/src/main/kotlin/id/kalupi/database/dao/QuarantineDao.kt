@@ -17,10 +17,16 @@ interface QuarantineDao {
     @Query("SELECT * FROM quarantine WHERE status = 'PENDING' ORDER BY postedAt DESC")
     fun observePending(): Flow<List<QuarantineEntity>>
 
+    @Query("SELECT * FROM quarantine ORDER BY postedAt, id")
+    suspend fun all(): List<QuarantineEntity>
+
     @Query("SELECT * FROM quarantine WHERE id = :id")
     suspend fun byId(id: String): QuarantineEntity?
 
     // Pending-only, so a late ignore (or confirm) can never overwrite a settled row.
     @Query("UPDATE quarantine SET status = :status WHERE id = :id AND status = 'PENDING'")
     suspend fun setStatus(id: String, status: String)
+
+    @Query("DELETE FROM quarantine")
+    suspend fun deleteAll()
 }

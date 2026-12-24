@@ -27,4 +27,10 @@ interface MarketPriceDao {
 
     @Query("SELECT COUNT(*) FROM market_price")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM market_price ORDER BY id")
+    suspend fun all(): List<MarketPriceEntity>
+
+    @Query("DELETE FROM market_price")
+    suspend fun deleteAll()
 }

@@ -20,4 +20,7 @@ interface CategoryDao {
 
     @Query("UPDATE category SET archived = 1 WHERE id = :id")
     suspend fun archive(id: String)
+
+    @Query("DELETE FROM category")
+    suspend fun deleteAll()
 }

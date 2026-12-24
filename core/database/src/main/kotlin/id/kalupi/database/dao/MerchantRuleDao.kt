@@ -13,4 +13,10 @@ interface MerchantRuleDao {
 
     @Query("SELECT * FROM merchant_rule WHERE payee COLLATE NOCASE = :payee")
     suspend fun byPayee(payee: String): MerchantRuleEntity?
+
+    @Query("SELECT * FROM merchant_rule ORDER BY payee")
+    suspend fun all(): List<MerchantRuleEntity>
+
+    @Query("DELETE FROM merchant_rule")
+    suspend fun deleteAll()
 }

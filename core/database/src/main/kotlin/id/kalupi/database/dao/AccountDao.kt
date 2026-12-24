@@ -60,4 +60,7 @@ interface AccountDao {
 
     @Query("UPDATE account SET archived = 1 WHERE id = :id")
     suspend fun archive(id: String)
+
+    @Query("DELETE FROM account")
+    suspend fun deleteAll()
 }

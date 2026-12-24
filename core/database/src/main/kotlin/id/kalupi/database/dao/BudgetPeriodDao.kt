@@ -23,4 +23,10 @@ interface BudgetPeriodDao {
 
     @Query("SELECT COUNT(*) FROM budget_period")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM budget_period ORDER BY start, id")
+    suspend fun all(): List<BudgetPeriodEntity>
+
+    @Query("DELETE FROM budget_period")
+    suspend fun deleteAll()
 }

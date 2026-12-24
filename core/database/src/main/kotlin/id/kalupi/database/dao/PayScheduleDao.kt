@@ -14,4 +14,10 @@ interface PayScheduleDao {
 
     @Query("SELECT * FROM pay_schedule ORDER BY effectiveFrom, id")
     fun observeAll(): Flow<List<PayScheduleEntity>>
+
+    @Query("SELECT * FROM pay_schedule ORDER BY effectiveFrom, id")
+    suspend fun all(): List<PayScheduleEntity>
+
+    @Query("DELETE FROM pay_schedule")
+    suspend fun deleteAll()
 }

@@ -15,9 +15,15 @@ interface MarketProductDao {
     @Query("SELECT * FROM market_product ORDER BY name")
     fun observeAll(): Flow<List<MarketProductEntity>>
 
+    @Query("SELECT * FROM market_product ORDER BY id")
+    suspend fun all(): List<MarketProductEntity>
+
     @Query("SELECT * FROM market_product WHERE id = :id")
     suspend fun byId(id: String): MarketProductEntity?
 
     @Query("DELETE FROM market_product WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("DELETE FROM market_product")
+    suspend fun deleteAll()
 }

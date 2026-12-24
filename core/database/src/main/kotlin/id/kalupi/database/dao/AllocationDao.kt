@@ -25,4 +25,10 @@ interface AllocationDao {
 
     @Query("SELECT * FROM allocation ORDER BY periodId, categoryId")
     fun observeAll(): Flow<List<AllocationEntity>>
+
+    @Query("SELECT * FROM allocation ORDER BY periodId, categoryId")
+    suspend fun all(): List<AllocationEntity>
+
+    @Query("DELETE FROM allocation")
+    suspend fun deleteAll()
 }
