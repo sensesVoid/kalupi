@@ -29,6 +29,7 @@ fun SettingsRoute(
     marketPrices: MarketPricesViewModel,
     onImport: () -> Unit,
     onNotificationAccess: () -> Unit,
+    onBackup: () -> Unit,
 ) {
     var pane by remember { mutableStateOf(SettingsPane.HUB) }
 
@@ -39,6 +40,7 @@ fun SettingsRoute(
             onSchedule = { pane = SettingsPane.SCHEDULE },
             onImport = onImport,
             onNotificationAccess = onNotificationAccess,
+            onBackup = onBackup,
             onAiProvider = { pane = SettingsPane.AI_PROVIDER },
             onMarketPrices = { pane = SettingsPane.MARKET_PRICES },
         )
@@ -60,6 +62,7 @@ private fun SettingsHub(
     onSchedule: () -> Unit,
     onImport: () -> Unit,
     onNotificationAccess: () -> Unit,
+    onBackup: () -> Unit,
     onAiProvider: () -> Unit,
     onMarketPrices: () -> Unit,
 ) {
@@ -91,6 +94,12 @@ private fun SettingsHub(
             headlineContent = { Text("Import") },
             supportingContent = { Text("Import CSV transactions") },
             modifier = Modifier.fillMaxWidth().clickable(onClick = onImport),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Backup & restore") },
+            supportingContent = { Text("Encrypted backup you keep yourself") },
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onBackup),
         )
         HorizontalDivider()
         ListItem(

@@ -11,12 +11,14 @@ import id.kalupi.data.TransactionRepository
 import id.kalupi.data.ai.LlmClientFactory
 import id.kalupi.data.LlmSettingsRepository
 import id.kalupi.data.MarketRepository
+import id.kalupi.data.backup.BackupRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.KalupiDatabaseFactory
 import id.kalupi.security.SecretStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 
@@ -51,6 +53,8 @@ class AppContainer(context: Context) {
         secretStore = secretStore,
         settingsRepository = llmSettingsRepository,
     )
+    val clock: Clock = Clock.systemDefaultZone()
+    val backupRepository = BackupRepository(database, clock)
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val today: () -> LocalDate = { LocalDate.now() }
     val now: () -> Instant = { Instant.now() }

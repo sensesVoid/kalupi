@@ -49,6 +49,7 @@ import id.kalupi.navigation.Destination
 import id.kalupi.navigation.GOALS_ROUTE
 import id.kalupi.capture.isListenerEnabled
 import id.kalupi.capture.listenerLastSeen
+import id.kalupi.navigation.BACKUP_ROUTE
 import id.kalupi.navigation.IMPORT_ROUTE
 import id.kalupi.navigation.LISTENER_SETUP_ROUTE
 import id.kalupi.navigation.QUARANTINE_ROUTE
@@ -60,6 +61,8 @@ import id.kalupi.settings.AccountsViewModel
 import id.kalupi.settings.CategoriesViewModel
 import id.kalupi.settings.ImportRoute
 import id.kalupi.settings.ImportViewModel
+import id.kalupi.settings.BackupScreen
+import id.kalupi.settings.BackupViewModel
 import id.kalupi.settings.ListenerSetupScreen
 import id.kalupi.settings.ListenerSetupViewModel
 import id.kalupi.settings.MarketPricesViewModel
@@ -205,6 +208,7 @@ fun KalupiApp(container: AppContainer) {
                         marketPrices = remember { MarketPricesViewModel(container.marketRepository) },
                         onImport = { navController.navigate(IMPORT_ROUTE) },
                         onNotificationAccess = { navController.navigate(LISTENER_SETUP_ROUTE) },
+                        onBackup = { navController.navigate(BACKUP_ROUTE) },
                     )
                 }
                 composable(LISTENER_SETUP_ROUTE) {
@@ -239,6 +243,21 @@ fun KalupiApp(container: AppContainer) {
                     GoalsRoute(
                         viewModel = goalsViewModel,
                         onOpenPlan = { navController.popBackStack() },
+                    )
+                }
+                composable(BACKUP_ROUTE) {
+                    val context = LocalContext.current
+                    val backupViewModel = remember(context) {
+                        BackupViewModel(
+                            backupRepository = container.backupRepository,
+                            contentResolver = context.contentResolver,
+                            clock = container.clock,
+                            scope = container.scope,
+                        )
+                    }
+                    BackupScreen(
+                        viewModel = backupViewModel,
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(IMPORT_ROUTE) {
