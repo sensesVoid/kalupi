@@ -41,8 +41,12 @@ sum(balance of every account) == sum(envelope available) + readyToAssign
 
 ## Install
 
-1. Build the release APK (see "Release signing" below for the signing files):
-   `.\gradlew.bat :app:assembleRelease`
+**[Download the latest APK](https://github.com/sensesVoid/kalupi/releases/latest/download/app-release.apk)**
+- one tap on your Android phone (allow installs from unknown sources).
+
+Or build the release APK yourself (see "Release signing" below for the signing files):
+
+1. Run `.\gradlew.bat :app:assembleRelease`
 2. Install `app/build/outputs/apk/release/app-release.apk` on your Android phone
    (allow installs from unknown sources).
 
