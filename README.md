@@ -23,6 +23,8 @@ plain ledger, built offline-first. Your money is yours - no account, no cloud, n
 - **Close a period** - unspent spendable money sweeps back to *To assign* for the next one.
 - **Know where you stand** - home shows what is safe to spend, what is still to assign,
   upcoming goals, and the envelope that needs attention first.
+- **Keep an encrypted backup** - save an encrypted file to a folder you choose and restore
+  it with your passphrase. Nothing is uploaded.
 
 ## How it works
 
