@@ -55,6 +55,8 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
     val working = state is BackupState.Working
+    val exportReady = warningAcknowledged && exportPassphrase.isNotEmpty() &&
+        exportPassphrase == exportConfirm && !working
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -146,8 +148,8 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
-                onClick = { exportLauncher.launch("kalupi-backup.kalupi") },
-                enabled = warningAcknowledged && exportPassphrase.isNotEmpty() && !working,
+                onClick = { if (exportReady) exportLauncher.launch("kalupi-backup.kalupi") },
+                enabled = exportReady,
             ) { Text("Create backup") }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -201,8 +203,7 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
             }
             when (val current = state) {
                 is BackupState.Exported -> Text(
-                    "Backup saved to ${current.uri.lastPathSegment ?: "your file"}. " +
-                        "Keep the file and your passphrase safe.",
+                    "Backup saved. Keep the file and your passphrase safe.",
                 )
                 BackupState.Restored -> Text("Backup restored.")
                 is BackupState.Error -> Text(

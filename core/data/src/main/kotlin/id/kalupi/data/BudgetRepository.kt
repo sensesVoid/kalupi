@@ -50,6 +50,7 @@ data class EnvelopeRow(val category: Category, val available: Money, val assigne
 private data class HomeTransactionData(
     val activity: List<CategoryEnvelopeTotal>,
     val invalidCreditLine: List<InvalidTransactionRow>,
+    val invalidKinds: List<String>,
     val trailingExpense: List<CategoryAmount>,
     val usedAccountIds: List<String>,
 )
@@ -81,7 +82,7 @@ class BudgetRepository(
         transactionDao.observeEnvelopeTotals(),
     ) { categoryRows, allocationRows, activityRows ->
         val assignedByCategory = assignedByCategory(allocationRows)
-        val activityByCategory = activityRows.associate { it.categoryId to Money.ofCentavos(it.centavos) }
+        val activityByCategory = activityByCategory(activityRows)
         categoryRows.map { row ->
             val category = row.toCategory()
             val assigned = assignedByCategory[category.id] ?: Money.ZERO
@@ -129,8 +130,9 @@ class BudgetRepository(
             transactionDao.observeInvalidCreditLineTransaction(),
             transactionDao.observeExpenseByCategory(trailingFrom.toString(), trailingTo.toString()),
             transactionDao.observeUsedAccountIds(),
-        ) { activity, invalidCreditLine, trailingExpense, usedAccountIds ->
-            HomeTransactionData(activity, invalidCreditLine, trailingExpense, usedAccountIds)
+            transactionDao.observeInvalidKinds(),
+        ) { activity, invalidCreditLine, trailingExpense, usedAccountIds, invalidKinds ->
+            HomeTransactionData(activity, invalidCreditLine, invalidKinds, trailingExpense, usedAccountIds)
         }
         return combine(
             accountDao.observeBalances(),
@@ -154,7 +156,7 @@ class BudgetRepository(
     ): HomeSnapshot {
         val netCashable = Money.ofCentavos(balances.sumOf { it.centavos })
         val assignedByCategory = assignedByCategory(allocationRows)
-        val activityByCategory = transactionData.activity.associate { it.categoryId to Money.ofCentavos(it.centavos) }
+        val activityByCategory = activityByCategory(transactionData.activity)
         val envelopeRows = categoryRows.map { row ->
             val category = row.toCategory()
             val assigned = assignedByCategory[category.id] ?: Money.ZERO
@@ -199,6 +201,9 @@ class BudgetRepository(
         )
     }
 
+    private fun activityByCategory(rows: List<CategoryEnvelopeTotal>): Map<String, Money> =
+        rows.associate { it.categoryId to Money.ofCentavos(it.centavos) }
+
     private fun assignedByCategory(rows: List<AllocationEntity>): Map<String, Money> =
         rows.groupBy { it.categoryId }.mapValues { (_, allocations) ->
             allocations.fold(Money.ZERO) { total, row -> total + Money.ofCentavos(row.assignedCentavos) }
@@ -209,6 +214,9 @@ class BudgetRepository(
         val unknownAccountId = data.usedAccountIds.firstOrNull { it !in knownAccountIds }
         if (unknownAccountId != null) {
             throw IllegalArgumentException("transaction references unknown account $unknownAccountId")
+        }
+        data.invalidKinds.firstOrNull()?.let { kind ->
+            throw IllegalArgumentException("unknown transaction kind '$kind'")
         }
         val bad = data.invalidCreditLine.firstOrNull() ?: return
         throw IllegalArgumentException("transaction ${bad.id}: ${bad.kind} is not valid on a credit line")

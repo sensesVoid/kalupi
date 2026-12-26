@@ -3,6 +3,7 @@ package id.kalupi.settings
 import android.content.ContentResolver
 import android.net.Uri
 import id.kalupi.data.backup.BackupCodec
+import java.io.ByteArrayOutputStream
 import id.kalupi.data.backup.BackupException
 import id.kalupi.data.backup.BackupRepository
 import java.time.Clock
@@ -89,7 +90,7 @@ class BackupViewModel(
         _state.value = BackupState.Working
         scope.launch {
             try {
-                val archive = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                val archive = readArchive(uri)
                 if (archive == null) {
                     _state.value = BackupState.Error(
                         "The backup file could not be read. Choose the backup file again and try again.",
@@ -101,6 +102,8 @@ class BackupViewModel(
                 _state.value = BackupState.Restored
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ArchiveTooLarge) {
+                _state.value = BackupState.Error("The backup file is too large to restore.")
             } catch (e: BackupException) {
                 _state.value = BackupState.Error(
                     e.message ?: "The backup could not be restored. Nothing on this device was changed. " +
@@ -117,7 +120,31 @@ class BackupViewModel(
         }
     }
 
+    // Reads the picked document in bounded chunks so a large non-backup file cannot exhaust
+    // the heap before the codec ever sees it.
+    private fun readArchive(uri: Uri): ByteArray? {
+        val stream = contentResolver.openInputStream(uri) ?: return null
+        return stream.use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(READ_CHUNK_BYTES)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (out.size() + read > MAX_ARCHIVE_BYTES) throw ArchiveTooLarge()
+                out.write(buffer, 0, read)
+            }
+            out.toByteArray()
+        }
+    }
+
+    private class ArchiveTooLarge : Exception()
+
     private fun CharArray.zero() {
         fill(Char(0))
+    }
+
+    private companion object {
+        const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+        const val READ_CHUNK_BYTES = 64 * 1024
     }
 }

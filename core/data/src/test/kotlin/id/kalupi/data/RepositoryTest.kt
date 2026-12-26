@@ -15,6 +15,9 @@ import id.kalupi.database.entity.CategoryEntity
 import id.kalupi.database.entity.PayScheduleEntity
 import id.kalupi.database.entity.TransactionEntity
 import id.kalupi.domain.envelope.EnvelopeEngine
+import id.kalupi.domain.insight.FinancialSnapshotBuilder
+import id.kalupi.domain.insight.TransactionAggregates
+import id.kalupi.domain.insight.TransactionLine
 import id.kalupi.domain.invariant.Invariant
 import id.kalupi.domain.invariant.InvariantResult
 import id.kalupi.domain.ledger.Ledger
@@ -32,6 +35,7 @@ import id.kalupi.model.Transaction
 import id.kalupi.model.TransactionKind
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -218,6 +222,34 @@ class RepositoryTest {
         assertTrue(thrown.message.orEmpty().contains("bad-income"), "message was: ${thrown.message}")
     }
 
+    @Test
+    fun `home flow fails closed on an unknown transaction kind`() {
+        val thrown = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                givenCash(1_000)
+                db.transactionDao().insert(
+                    TransactionEntity(
+                        id = "bad-kind",
+                        accountId = "cash",
+                        kind = "BOGUS",
+                        amountCentavos = 100,
+                        date = "2026-12-10",
+                        categoryId = null,
+                        transferGroupId = null,
+                        payee = "Payee",
+                        note = null,
+                        createdAt = "2026-12-16T00:00:00Z",
+                    ),
+                )
+                budgetRepository.observeHome().first()
+            }
+        }
+        assertTrue(
+            thrown.message.orEmpty().contains("unknown transaction kind"),
+            "message was: ${thrown.message}",
+        )
+    }
+
     // Task 9 compensating test (no foreign keys): insert the same model objects through the
     // real mappers into the real database, then require the DAO/repository answers to equal
     // the domain engine's answers for those models. An orphaned or mis-mapped row diverges.
@@ -388,6 +420,132 @@ class RepositoryTest {
             BudgetPeriodEntity("2026-12-01", "2026-12-15", "2026-12-29", 23, null).toBudgetPeriod()
         }
     }
+
+    @Test
+    fun `SQL insight aggregates match the in-memory snapshot over mixed kinds and archived categories`() =
+        runBlocking {
+            givenCash(10_000)
+            budgetRepository.addCategory(category("food", EnvelopeType.SPENDABLE))
+            budgetRepository.addCategory(category("bills", EnvelopeType.RESERVED))
+            budgetRepository.addCategory(category("old", EnvelopeType.SPENDABLE).copy(archived = true))
+            val transactions = listOf(
+                tx("t1", "cash", TransactionKind.EXPENSE, 120, "food", date = LocalDate.of(2026, 12, 10)),
+                tx("t2", "cash", TransactionKind.EXPENSE, 80, "bills", date = LocalDate.of(2026, 11, 20)),
+                tx("t3", "cash", TransactionKind.EXPENSE, 50, "old", date = LocalDate.of(2026, 10, 5)),
+                tx("t4", "cash", TransactionKind.EXPENSE, 25, "ghost", date = LocalDate.of(2026, 9, 10)),
+                tx("t5", "cash", TransactionKind.EXPENSE, 30, "food", date = LocalDate.of(2026, 8, 15)),
+                tx("t6", "cash", TransactionKind.EXPENSE, 40, "food", date = LocalDate.of(2026, 12, 16)),
+                tx("t7", "cash", TransactionKind.EXPENSE, 60, "bills", date = LocalDate.of(2026, 11, 17)),
+                tx("t8", "cash", TransactionKind.INCOME, 5_000, date = LocalDate.of(2026, 12, 1)),
+                tx("t9", "cash", TransactionKind.INCOME, 1_000, date = LocalDate.of(2026, 10, 15)),
+                tx("t10", "cash", TransactionKind.REFUND, 15, "food", date = LocalDate.of(2026, 12, 12)),
+                tx(
+                    "t11",
+                    "cash",
+                    TransactionKind.TRANSFER_OUT,
+                    200,
+                    transferGroupId = "g1",
+                    date = LocalDate.of(2026, 12, 11),
+                ),
+                tx(
+                    "t12",
+                    "cash",
+                    TransactionKind.TRANSFER_IN,
+                    200,
+                    transferGroupId = "g1",
+                    date = LocalDate.of(2026, 12, 11),
+                ),
+                tx("t13", "cash", TransactionKind.DEBT_PAYMENT, 100, "bills", date = LocalDate.of(2026, 12, 9)),
+                tx("t14", "cash", TransactionKind.LOAN_PROCEEDS, 3_000, date = LocalDate.of(2026, 11, 1)),
+                tx(
+                    "t15",
+                    "cash",
+                    TransactionKind.ADJUSTMENT_INCREASE,
+                    10,
+                    "food",
+                    date = LocalDate.of(2026, 12, 13),
+                ),
+                tx(
+                    "t16",
+                    "cash",
+                    TransactionKind.ADJUSTMENT_DECREASE,
+                    5,
+                    "food",
+                    date = LocalDate.of(2026, 12, 14),
+                ),
+            )
+            transactions.forEach { db.transactionDao().insert(it.toEntity()) }
+
+            val today = TODAY
+            val envelopeBalances = mapOf(
+                "food" to Money.ofPesos(500),
+                "bills" to Money.ofPesos(300),
+            )
+            val envelopeNames = mapOf("food" to "Food", "bills" to "Bills")
+            val envelopeTypes = mapOf(
+                "food" to EnvelopeType.SPENDABLE,
+                "bills" to EnvelopeType.RESERVED,
+            )
+            val obligations = listOf(
+                today.plusDays(3) to Money.ofPesos(100),
+                today.plusDays(30) to Money.ofPesos(200),
+            )
+            val nextPayday = today.plusDays(5)
+            val expected = FinancialSnapshotBuilder.build(
+                transactions = transactions.map {
+                    TransactionLine(it.amount, it.kind, it.date, it.categoryId)
+                },
+                envelopeBalances = envelopeBalances,
+                envelopeNames = envelopeNames,
+                obligations = obligations,
+                today = today,
+                nextPayday = nextPayday,
+                envelopeTypes = envelopeTypes,
+            )
+
+            val months = FinancialSnapshotBuilder.historyMonths(today)
+            val totals = transactionRepository.observeInsightTotals(
+                trailingFrom = FinancialSnapshotBuilder.trailingWindowStart(today),
+                trailingTo = today,
+            ).first()
+            val monthly = transactionRepository.observeMonthlyTotals(
+                months.first().atDay(1),
+                months.last().plusMonths(1).atDay(1),
+            ).first()
+            val categoryIds = transactionRepository.observeUsedCategoryIds().first()
+            val monthlyExpenseByEnvelope = monthly
+                .filter { it.kind == TransactionKind.EXPENSE }
+                .mapNotNull { row -> row.categoryId?.let { it to row } }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, rows) ->
+                    rows.fold(mutableMapOf<YearMonth, Money>()) { acc, row ->
+                        acc[row.month] = (acc[row.month] ?: Money.ZERO) + row.amount
+                        acc
+                    }
+                }
+            val actual = FinancialSnapshotBuilder.buildFromAggregates(
+                aggregates = TransactionAggregates(
+                    income = totals.income,
+                    expense = totals.expense,
+                    trailingExpense = totals.trailingExpense,
+                    categoryIds = categoryIds,
+                    monthlyExpenseByEnvelope = monthlyExpenseByEnvelope,
+                ),
+                envelopeBalances = envelopeBalances,
+                envelopeNames = envelopeNames,
+                obligations = obligations,
+                today = today,
+                nextPayday = nextPayday,
+                envelopeTypes = envelopeTypes,
+            )
+
+            assertEquals(Money.ofPesos(6_000), actual.income)
+            // Envelope order follows the SQL set's iteration order, which carries no meaning.
+            assertEquals(
+                expected.copy(envelopes = expected.envelopes.sortedBy { it.envelopeId }),
+                actual.copy(envelopes = actual.envelopes.sortedBy { it.envelopeId }),
+            )
+        }
 
     private suspend fun givenCash(pesos: Long) {
         accountRepository.add(

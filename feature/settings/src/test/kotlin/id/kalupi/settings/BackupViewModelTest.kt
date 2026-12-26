@@ -163,6 +163,32 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun `restore of an oversized file fails cleanly and leaves the data untouched`() = runBlocking {
+        seedAccount("bank", "Bank")
+        val uri = Uri.parse("content://test/backup-huge.kalupi")
+        val chunk = ByteArray(64 * 1024)
+        val endless = object : java.io.InputStream() {
+            override fun read(): Int = 0
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val n = minOf(len, chunk.size)
+                System.arraycopy(chunk, 0, b, off, n)
+                return n
+            }
+        }
+        shadowResolver.registerInputStream(uri, endless)
+        val viewModel = viewModel()
+
+        viewModel.restore("the passphrase".toCharArray(), uri)
+
+        val error = withTimeout(15_000) {
+            viewModel.state.first { it is BackupState.Error }
+        } as BackupState.Error
+        assertTrue(error.message.contains("too large"), "message was ${error.message}")
+        assertEquals(listOf("bank"), accountIds())
+    }
+
+    @Test
     fun `restore replaces the data only when restore is called explicitly`() = runBlocking {
         // A backup holding only "other", then the device goes back to holding only "bank".
         seedAccount("other", "Other")

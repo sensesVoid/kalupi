@@ -307,6 +307,62 @@ class BackupRepositoryTest {
     }
 
     @Test
+    fun `a payload with an unknown transaction kind is rejected before writing`() = runBlocking {
+        seed(db)
+        val payload = editPayload(repository.export()) { root ->
+            root.getJSONObject("tables").getJSONArray("txn").getJSONObject(0).put("kind", "BOGUS")
+        }
+
+        assertThrows(BackupException::class.java) {
+            runBlocking { repository.restore(payload) }
+        }
+        assertEquals("EXPENSE", db.transactionDao().all().single().kind)
+    }
+
+    @Test
+    fun `a payload with an invalid enum or date is rejected before writing`() = runBlocking {
+        seed(db)
+        val badFrequency = editPayload(repository.export()) { root ->
+            root.getJSONObject("tables").getJSONArray("pay_schedule").getJSONObject(0)
+                .put("frequency", "HOURLY")
+        }
+        val badDate = editPayload(repository.export()) { root ->
+            root.getJSONObject("tables").getJSONArray("txn").getJSONObject(0)
+                .put("date", "2026-02-30")
+        }
+        val badTimestamp = editPayload(repository.export()) { root ->
+            root.getJSONObject("tables").getJSONArray("txn").getJSONObject(0)
+                .put("createdAt", "yesterday")
+        }
+
+        listOf(badFrequency, badDate, badTimestamp).forEach { payload ->
+            assertThrows(BackupException::class.java) {
+                runBlocking { repository.restore(payload) }
+            }
+        }
+        assertEquals("SEMI_MONTHLY", db.payScheduleDao().all().single().frequency)
+        assertEquals("2026-12-19", db.transactionDao().all().single().date)
+    }
+
+    @Test
+    fun `a payload with duplicate keys for upserted tables is rejected before writing`() = runBlocking {
+        seed(db)
+        val payload = editPayload(repository.export()) { root ->
+            val tables = root.getJSONObject("tables")
+            val allocations = tables.getJSONArray("allocation")
+            allocations.put(JSONObject(allocations.getJSONObject(0).toString()))
+            val rules = tables.getJSONArray("merchant_rule")
+            rules.put(JSONObject(rules.getJSONObject(0).toString()))
+        }
+
+        assertThrows(BackupException::class.java) {
+            runBlocking { repository.restore(payload) }
+        }
+        assertEquals(1, db.allocationDao().all().size)
+        assertEquals(1, db.merchantRuleDao().all().size)
+    }
+
+    @Test
     fun `an export carries the running schema version and export time`() = runBlocking {
         seed(db)
 

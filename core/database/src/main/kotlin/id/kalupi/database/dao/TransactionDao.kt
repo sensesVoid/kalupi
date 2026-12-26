@@ -139,6 +139,28 @@ interface TransactionDao {
     )
     fun observeInvalidCreditLineTransaction(): Flow<List<InvalidTransactionRow>>
 
+    // Finds any kind outside the nine enum names by probing the gaps between the sorted
+    // valid names on the kind-leading index. Every arm is an index range seek, so the probe
+    // costs no table or index scan even at 100k rows. Keep the OR arms in sync with
+    // TransactionKind when a new kind is added.
+    @Query(
+        """
+        SELECT kind FROM txn INDEXED BY idx_txn_kind_date_amount
+        WHERE kind < 'ADJUSTMENT_DECREASE'
+           OR (kind > 'ADJUSTMENT_DECREASE' AND kind < 'ADJUSTMENT_INCREASE')
+           OR (kind > 'ADJUSTMENT_INCREASE' AND kind < 'DEBT_PAYMENT')
+           OR (kind > 'DEBT_PAYMENT' AND kind < 'EXPENSE')
+           OR (kind > 'EXPENSE' AND kind < 'INCOME')
+           OR (kind > 'INCOME' AND kind < 'LOAN_PROCEEDS')
+           OR (kind > 'LOAN_PROCEEDS' AND kind < 'REFUND')
+           OR (kind > 'REFUND' AND kind < 'TRANSFER_IN')
+           OR (kind > 'TRANSFER_IN' AND kind < 'TRANSFER_OUT')
+           OR kind > 'TRANSFER_OUT'
+        LIMIT 1
+        """,
+    )
+    fun observeInvalidKinds(): Flow<List<String>>
+
     @Query(
         """
         SELECT kind AS kind,

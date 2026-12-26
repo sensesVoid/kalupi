@@ -14,7 +14,15 @@ import id.kalupi.database.entity.MerchantRuleEntity
 import id.kalupi.database.entity.PayScheduleEntity
 import id.kalupi.database.entity.QuarantineEntity
 import id.kalupi.database.entity.TransactionEntity
+import id.kalupi.model.AccountType
+import id.kalupi.model.EnvelopeType
+import id.kalupi.model.PayFrequency
+import id.kalupi.model.QuarantineStatus
+import id.kalupi.model.TransactionKind
 import java.time.Clock
+import java.time.DateTimeException
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import org.json.JSONException
 import org.json.JSONObject
@@ -68,7 +76,7 @@ class BackupRepository(
             )
         }
         val data = try {
-            parse(document.tables)
+            parse(document.tables).also { validateShape(it) }
         } catch (e: JSONException) {
             throw BackupException("The backup file is damaged.", e)
         } catch (e: IllegalArgumentException) {
@@ -116,6 +124,81 @@ class BackupRepository(
         quarantine = tables.getValue(BackupPayload.QUARANTINE).map { it.toQuarantineEntity() },
         merchantRules = tables.getValue(BackupPayload.MERCHANT_RULE).map { it.toMerchantRuleEntity() },
     )
+
+    private fun validateShape(data: BackupData) {
+        data.accounts.forEach { account ->
+            requireEnum<AccountType>(account.type, "account type")
+            if (account.type == AccountType.CREDIT_LINE.name) {
+                require(account.debtId != null) { "credit line account missing debt reference" }
+            }
+        }
+        data.categories.forEach { category ->
+            requireEnum<EnvelopeType>(category.envelopeType, "envelope type")
+            category.goalDate?.let { requireDate(it, "goal date") }
+            if (category.envelopeType == EnvelopeType.GOAL.name) {
+                require(category.goalTargetCentavos != null && category.goalDate != null) {
+                    "goal category missing target or date"
+                }
+            }
+        }
+        data.paySchedules.forEach { schedule ->
+            requireEnum<PayFrequency>(schedule.frequency, "pay frequency")
+            requireDate(schedule.effectiveFrom, "schedule effective date")
+        }
+        data.periods.forEach { period ->
+            val start = requireDate(period.start, "period start")
+            val end = requireDate(period.end, "period end")
+            require(!end.isBefore(start)) { "period ends before it starts" }
+        }
+        data.transactions.forEach { tx ->
+            requireEnum<TransactionKind>(tx.kind, "transaction kind")
+            requireDate(tx.date, "transaction date")
+            requireInstant(tx.createdAt, "transaction timestamp")
+        }
+        data.debtPayments.forEach { requireDate(it.date, "debt payment date") }
+        data.quarantine.forEach { row ->
+            requireEnum<QuarantineStatus>(row.status, "quarantine status")
+            require(row.amountCentavos > 0) { "quarantine amount must be positive" }
+        }
+        validateUniqueKeys(data)
+    }
+
+    private fun validateUniqueKeys(data: BackupData) {
+        requireUnique("account", data.accounts) { it.id }
+        requireUnique("category", data.categories) { it.id }
+        requireUnique("pay schedule", data.paySchedules) { it.id }
+        requireUnique("budget period", data.periods) { it.id }
+        requireUnique("allocation", data.allocations) { it.categoryId to it.periodId }
+        requireUnique("transaction", data.transactions) { it.id }
+        requireUnique("debt", data.debts) { it.id }
+        requireUnique("debt payment", data.debtPayments) { it.id }
+        requireUnique("market product", data.marketProducts) { it.id }
+        requireUnique("market price", data.marketPrices) { it.id }
+        requireUnique("quarantine item", data.quarantine) { it.id }
+        requireUnique("merchant rule", data.merchantRules) { it.payee }
+    }
+
+    private inline fun <T, K> requireUnique(label: String, rows: List<T>, key: (T) -> K) {
+        require(rows.mapTo(mutableSetOf(), key).size == rows.size) { "duplicate $label in backup" }
+    }
+
+    private inline fun <reified T : Enum<T>> requireEnum(value: String, label: String) {
+        require(enumValues<T>().any { it.name == value }) { "invalid $label: '$value'" }
+    }
+
+    private fun requireDate(value: String, label: String): LocalDate = try {
+        LocalDate.parse(value)
+    } catch (e: DateTimeException) {
+        throw IllegalArgumentException("invalid $label: '$value'", e)
+    }
+
+    private fun requireInstant(value: String, label: String) {
+        try {
+            Instant.parse(value)
+        } catch (e: DateTimeException) {
+            throw IllegalArgumentException("invalid $label: '$value'", e)
+        }
+    }
 
     // Room only declares two foreign keys (market_price.productId and merchant_rule.categoryId),
     // so the logical references of the ledger tables are checked here before any write.
