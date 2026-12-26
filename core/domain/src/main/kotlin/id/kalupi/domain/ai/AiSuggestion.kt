@@ -144,6 +144,7 @@ private sealed interface JsonValue {
 private class JsonReader(private val text: String) {
 
     private var pos = 0
+    private var depth = 0
 
     fun parseDocument(): JsonValue {
         val value = parseValue()
@@ -155,20 +156,27 @@ private class JsonReader(private val text: String) {
     private fun parseValue(): JsonValue {
         skipWhitespace()
         require(pos < text.length) { "unexpected end of input" }
-        return when (val c = text[pos]) {
-            '{' -> parseObject()
-            '[' -> parseArray()
-            '"' -> JsonValue.Str(parseString())
-            't' -> parseLiteral("true")
-            'f' -> parseLiteral("false")
-            'n' -> parseLiteral("null")
-            else -> {
-                require(c == '-' || c.isDigit()) { "unexpected character '$c' at $pos" }
-                val start = pos
-                if (c == '-') pos++
-                while (pos < text.length && (text[pos].isDigit() || text[pos] in ".eE+-")) pos++
-                JsonValue.Num(text.substring(start, pos))
+        // A hostile or broken reply must not recurse without bound and crash with a StackOverflowError.
+        require(depth < MAX_DEPTH) { "JSON is nested too deeply" }
+        depth++
+        try {
+            return when (val c = text[pos]) {
+                '{' -> parseObject()
+                '[' -> parseArray()
+                '"' -> JsonValue.Str(parseString())
+                't' -> parseLiteral("true")
+                'f' -> parseLiteral("false")
+                'n' -> parseLiteral("null")
+                else -> {
+                    require(c == '-' || c.isDigit()) { "unexpected character '$c' at $pos" }
+                    val start = pos
+                    if (c == '-') pos++
+                    while (pos < text.length && (text[pos].isDigit() || text[pos] in ".eE+-")) pos++
+                    JsonValue.Num(text.substring(start, pos))
+                }
             }
+        } finally {
+            depth--
         }
     }
 
@@ -260,6 +268,7 @@ private class JsonReader(private val text: String) {
     }
 
     private companion object {
+        const val MAX_DEPTH = 32
         const val UNICODE_ESCAPE_LENGTH = 4
         const val HEX_RADIX = 16
         val ESCAPES = mapOf(

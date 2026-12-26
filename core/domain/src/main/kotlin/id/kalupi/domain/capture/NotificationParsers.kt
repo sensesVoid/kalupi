@@ -33,16 +33,17 @@ object NotificationParsers {
             val parts = normalized.split(".")
             return when (parts.size) {
                 1 -> {
-                    val whole = parts[0].filter { it.isDigit() }
-                    if (whole.isEmpty()) null else Money(whole.toLong() * CENTAVOS_PER_PESO)
+                    val whole = parts[0].filter { it.isDigit() }.toLongOrNull() ?: return null
+                    // Reject an amount whose centavos would overflow Long.
+                    if (whole <= 0L || whole > Long.MAX_VALUE / CENTAVOS_PER_PESO) null
+                    else Money(whole * CENTAVOS_PER_PESO)
                 }
                 2 -> {
                     val whole = parts[0].filter { it.isDigit() }
                     val fraction = parts[1]
                     // Reject if fraction is not exactly 2 digits
                     if (fraction.length != 2) null
-                    else if (whole.isEmpty() && fraction == "00") Money(0L)
-                    else Money((whole + fraction).toLong())
+                    else (whole + fraction).toLongOrNull()?.let { Money(it) }
                 }
                 else -> null
             }

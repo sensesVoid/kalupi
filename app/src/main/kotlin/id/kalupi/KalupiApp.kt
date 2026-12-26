@@ -88,6 +88,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun KalupiApp(container: AppContainer) {
     KalupiTheme {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) {
+            container.appUpdateRepository.autoUpdateIntentIfDue()?.let { intent ->
+                runCatching { context.startActivity(intent) }
+            }
+        }
         val navController = rememberNavController()
         var showAddSheet by remember { mutableStateOf(false) }
         val activityViewModel = remember { ActivityViewModel(container.transactionRepository) }
@@ -132,9 +138,9 @@ fun KalupiApp(container: AppContainer) {
                 modifier = Modifier.padding(padding),
             ) {
                 composable(Destination.HOME.route) {
-                    val accounts by container.accountRepository.observeAccounts()
+                    val accounts by remember { container.accountRepository.observeAccounts() }
                         .collectAsStateWithLifecycle(initialValue = emptyList())
-                    val balances by container.accountRepository.observeBalances()
+                    val balances by remember { container.accountRepository.observeBalances() }
                         .collectAsStateWithLifecycle(initialValue = emptyMap())
                     val homeViewModel = remember { HomeViewModel(container.budgetRepository) }
                     DashboardRoute(
@@ -152,7 +158,7 @@ fun KalupiApp(container: AppContainer) {
                     )
                 }
                 composable(Destination.PLAN.route) {
-                    val schedules by container.budgetRepository.observeSchedules()
+                    val schedules by remember { container.budgetRepository.observeSchedules() }
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     val planViewModel = remember {
                         PlanViewModel(
@@ -207,6 +213,7 @@ fun KalupiApp(container: AppContainer) {
                         schedule = remember { ScheduleViewModel(budgetRepository) },
                         llmSettingsRepository = llmSettingsRepository,
                         marketPrices = remember { MarketPricesViewModel(container.marketRepository) },
+                        appUpdateRepository = container.appUpdateRepository,
                         onImport = { navController.navigate(IMPORT_ROUTE) },
                         onNotificationAccess = { navController.navigate(LISTENER_SETUP_ROUTE) },
                         onBackup = { navController.navigate(BACKUP_ROUTE) },
@@ -276,7 +283,7 @@ fun KalupiApp(container: AppContainer) {
                     )
                 }
                 composable(QUARANTINE_ROUTE) {
-                    val categories by container.budgetRepository.observeCategories()
+                    val categories by remember { container.budgetRepository.observeCategories() }
                         .collectAsStateWithLifecycle(initialValue = emptyList())
                     var latestAccountId by remember { mutableStateOf<String?>(null) }
                     LaunchedEffect(Unit) {

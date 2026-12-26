@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kalupi.domain.importing.DateFormat
 import id.kalupi.domain.importing.SignRule
 import id.kalupi.model.MoneyFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ImportRoute(viewModel: ImportViewModel, onBack: () -> Unit) {
@@ -46,18 +51,26 @@ fun ImportRoute(viewModel: ImportViewModel, onBack: () -> Unit) {
 private fun ImportScreen(viewModel: ImportViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var fileError by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        try {
-            val text = context.contentResolver.openInputStream(uri)
-                ?.use { stream -> stream.bufferedReader().readText() }
-                ?: error("the file could not be read")
-            fileError = null
-            viewModel.loadCsv(text)
-        } catch (e: Exception) {
-            val detail = (e.message ?: "The file could not be read").trimEnd('.')
-            fileError = "$detail. Choose a CSV file and try again."
+        // Reading and parsing up to 16 MB must not block the main thread.
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)
+                        ?.use { stream -> readCsvText(stream) }
+                        ?: error("the file could not be read")
+                }
+                fileError = null
+                withContext(Dispatchers.Default) { viewModel.loadCsv(text) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val detail = (e.message ?: "The file could not be read").trimEnd('.')
+                fileError = "$detail. Choose a CSV file and try again."
+            }
         }
     }
 

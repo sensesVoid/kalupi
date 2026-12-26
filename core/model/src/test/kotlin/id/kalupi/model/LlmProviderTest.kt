@@ -62,4 +62,30 @@ class LlmProviderTest {
         assertEquals("http://localhost:11434/v1", provider.baseUrl)
         assertEquals("llama3", provider.model)
     }
+
+    @Test
+    fun `cleartext http to a remote host is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LlmProvider.create("http://api.openai.com/v1", "gpt-4")
+        }
+    }
+
+    @Test
+    fun `cleartext http to loopback addresses is accepted`() {
+        assertEquals(
+            "http://127.0.0.1:11434/v1",
+            LlmProvider.create("http://127.0.0.1:11434/v1", "llama3").baseUrl,
+        )
+        assertEquals(
+            "http://127.4.5.6:11434/v1",
+            LlmProvider.create("http://127.4.5.6:11434/v1", "llama3").baseUrl,
+        )
+    }
+
+    @Test
+    fun `cleartext http to a lookalike host is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LlmProvider.create("http://127.0.0.1.example.com/v1", "gpt-4")
+        }
+    }
 }

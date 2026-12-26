@@ -89,4 +89,11 @@ class NotificationParsersTest {
     fun `unknown package returns null`() {
         assertNull(NotificationParsers.forPackage("com.unknown.app"))
     }
+
+    @Test
+    fun `an amount that would overflow is ignored`() {
+        val pkg = "com.globe.gcash.android"
+        assertNull(NotificationParsers.forPackage(pkg)?.parse("You paid ₱99,999,999,999,999,999 to GRAB", ""))
+        assertNull(NotificationParsers.forPackage(pkg)?.parse("You paid ₱99999999999999999999 to GRAB", ""))
+    }
 }

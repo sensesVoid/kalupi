@@ -19,8 +19,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import id.kalupi.data.LlmSettingsRepository
+import id.kalupi.data.update.AppUpdateRepository
 
-private enum class SettingsPane { HUB, ACCOUNTS, CATEGORIES, SCHEDULE, AI_PROVIDER, MARKET_PRICES }
+private enum class SettingsPane {
+    HUB, ACCOUNTS, CATEGORIES, SCHEDULE, AI_PROVIDER, MARKET_PRICES, APP_UPDATE,
+}
 
 @Composable
 fun SettingsRoute(
@@ -29,6 +32,7 @@ fun SettingsRoute(
     schedule: ScheduleViewModel,
     llmSettingsRepository: LlmSettingsRepository,
     marketPrices: MarketPricesViewModel,
+    appUpdateRepository: AppUpdateRepository,
     onImport: () -> Unit,
     onNotificationAccess: () -> Unit,
     onBackup: () -> Unit,
@@ -45,6 +49,7 @@ fun SettingsRoute(
             onBackup = onBackup,
             onAiProvider = { pane = SettingsPane.AI_PROVIDER },
             onMarketPrices = { pane = SettingsPane.MARKET_PRICES },
+            onAppUpdates = { pane = SettingsPane.APP_UPDATE },
         )
         SettingsPane.ACCOUNTS -> AccountsScreen(accounts) { pane = SettingsPane.HUB }
         SettingsPane.CATEGORIES -> CategoriesScreen(categories) { pane = SettingsPane.HUB }
@@ -54,6 +59,10 @@ fun SettingsRoute(
             onBack = { pane = SettingsPane.HUB },
         )
         SettingsPane.MARKET_PRICES -> MarketPricesScreen(marketPrices) { pane = SettingsPane.HUB }
+        SettingsPane.APP_UPDATE -> AppUpdateScreen(
+            viewModel = remember(appUpdateRepository) { AppUpdateViewModel(appUpdateRepository) },
+            onBack = { pane = SettingsPane.HUB },
+        )
     }
 }
 
@@ -67,6 +76,7 @@ private fun SettingsHub(
     onBackup: () -> Unit,
     onAiProvider: () -> Unit,
     onMarketPrices: () -> Unit,
+    onAppUpdates: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().padding(vertical = 16.dp)) {
         Text(
@@ -120,6 +130,12 @@ private fun SettingsHub(
             headlineContent = { Text("Notification access") },
             supportingContent = { Text("Capture payments from bank and wallet notifications") },
             modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open notification access settings", onClick = onNotificationAccess),
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("App updates") },
+            supportingContent = { Text("Check for a new version; manual or automatic") },
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Open app update settings", onClick = onAppUpdates),
         )
         HorizontalDivider()
     }

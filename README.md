@@ -7,8 +7,9 @@
 <p align="center">Bawat piso, may trabaho.</p>
 
 Kalupi is a Filipino personal-finance app for Android: an envelope budget on top of a
-plain ledger, built offline-first. Your money is yours - no account, no cloud, no
-`INTERNET` permission.
+plain ledger, built offline-first. Your money is yours - no account and no cloud. Core
+features work offline. The app uses the internet only when you turn on an optional
+feature that needs it: the AI assistant (with your own API key) or market prices.
 
 ## What you can do
 
@@ -25,6 +26,8 @@ plain ledger, built offline-first. Your money is yours - no account, no cloud, n
   upcoming goals, and the envelope that needs attention first.
 - **Keep an encrypted backup** - save an encrypted file to a folder you choose and restore
   it with your passphrase. Nothing is uploaded.
+- **Optional extras** - an AI assistant that uses your own API key, and market prices
+  for reference.
 
 ## How it works
 
@@ -38,11 +41,13 @@ sum(balance of every account) == sum(envelope available) + readyToAssign
 
 ## Install
 
-Phase 1 is a private dogfood build, installed from the debug APK:
-
-1. Build it: `.\gradlew.bat :app:assembleDebug`
-2. Install `app/build/outputs/apk/debug/app-debug.apk` on your Android phone
+1. Build the release APK (see "Release signing" below for the signing files):
+   `.\gradlew.bat :app:assembleRelease`
+2. Install `app/build/outputs/apk/release/app-release.apk` on your Android phone
    (allow installs from unknown sources).
+
+For development, use `.\gradlew.bat :app:assembleDebug` and
+`app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Build from source
 
@@ -52,6 +57,21 @@ Requires JDK 17 and the Android SDK (platform 35).
 .\gradlew.bat assembleDebug
 .\gradlew.bat test
 ```
+
+### Release signing
+
+Release builds read the signing values from `keystore.properties` in the project root:
+
+```
+storeFile=keystore/kalupi-release.jks
+storePassword=<password>
+keyAlias=kalupi-release
+keyPassword=<password>
+```
+
+The keystore and `keystore.properties` are not committed to git. Keep a safe backup of
+both. If you lose the keystore, you cannot publish updates for the app. Release builds
+are minified with R8 and unused resources are removed.
 
 Built with Kotlin, Jetpack Compose and Room. Money is `Long` centavos end to end.
 

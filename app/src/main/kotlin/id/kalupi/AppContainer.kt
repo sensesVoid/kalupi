@@ -12,6 +12,7 @@ import id.kalupi.data.ai.LlmClientFactory
 import id.kalupi.data.LlmSettingsRepository
 import id.kalupi.data.MarketRepository
 import id.kalupi.data.backup.BackupRepository
+import id.kalupi.data.update.AppUpdateRepository
 import id.kalupi.database.KalupiDatabase
 import id.kalupi.database.KalupiDatabaseFactory
 import id.kalupi.security.SecretStore
@@ -54,6 +55,14 @@ class AppContainer(context: Context) {
         settingsRepository = llmSettingsRepository,
     )
     val clock: Clock = Clock.systemDefaultZone()
+    private val currentVersion: String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
+    }.getOrDefault("0")
+    val appUpdateRepository = AppUpdateRepository(
+        context = context.applicationContext,
+        prefs = context.getSharedPreferences("kalupi_update", Context.MODE_PRIVATE),
+        currentVersion = currentVersion,
+    )
     val backupRepository = BackupRepository(database, clock)
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val today: () -> LocalDate = { LocalDate.now() }

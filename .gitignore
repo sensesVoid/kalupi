@@ -9,3 +9,5 @@ captures/
 .cxx/
 
 .superpowers/
+keystore.properties
+keystore/

@@ -76,7 +76,7 @@ fun LlmSettingsScreen(viewModel: LlmSettingsViewModel, onBack: () -> Unit) {
             singleLine = true,
             isError = state.errorField == LlmSettingsErrorField.BASE_URL,
             supportingText = if (state.errorField == LlmSettingsErrorField.BASE_URL) {
-                { Text("Enter an http(s) URL with a host") }
+                { Text("Enter an https URL (http is allowed only for localhost)") }
             } else {
                 null
             },

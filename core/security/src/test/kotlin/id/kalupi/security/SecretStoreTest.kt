@@ -102,4 +102,11 @@ class SecretStoreTest {
         val result = store.get("tampered-key")
         Assert.assertNull(result)
     }
+
+    @Test
+    fun `a corrupt stored value reads as null instead of throwing`() {
+        val prefs = testContext.getSharedPreferences("kalupi_secrets", android.content.Context.MODE_PRIVATE)
+        prefs.edit().putString("corrupt-key", "not-valid-base64!!!").commit()
+        Assert.assertNull(store.get("corrupt-key"))
+    }
 }

@@ -57,15 +57,19 @@ class SecretStore(
         sharedPrefs.edit().putString(name, base64).apply()
     }
 
+    // A corrupt stored value or an unavailable Keystore key reads as "no secret" instead of crashing.
     fun get(name: String): String? {
-        val base64 = sharedPrefs.getString(name, null)
-        if (base64 == null) return null
-        val combined = android.util.Base64.decode(base64, android.util.Base64.NO_WRAP)
-        if (combined.size < IV_LENGTH) return null
-        val iv = combined.copyOfRange(0, IV_LENGTH)
-        val ciphertext = combined.copyOfRange(IV_LENGTH, combined.size)
-        val key = _keyProvider()
-        return decrypt(ciphertext, key, iv)
+        return try {
+            val base64 = sharedPrefs.getString(name, null) ?: return null
+            val combined = android.util.Base64.decode(base64, android.util.Base64.NO_WRAP)
+            if (combined.size < IV_LENGTH) return null
+            val iv = combined.copyOfRange(0, IV_LENGTH)
+            val ciphertext = combined.copyOfRange(IV_LENGTH, combined.size)
+            val key = _keyProvider()
+            decrypt(ciphertext, key, iv)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     fun remove(name: String) {
@@ -84,7 +88,7 @@ class SecretStore(
     private fun encrypt(plaintext: String, key: SecretKey, iv: ByteArray): ByteArray {
         val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(TAG, iv))
-        return cipher.doFinal(plaintext.toByteArray())
+        return cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
     }
 
     /**
@@ -97,7 +101,7 @@ class SecretStore(
         try {
             val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(TAG, iv))
-            return String(cipher.doFinal(ciphertext))
+            return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
         } catch (e: Exception) {
             return null
         }

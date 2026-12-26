@@ -163,4 +163,11 @@ class AiSuggestionParserTest {
         val s = result.getOrNull()!![0]
         assertEquals(AiAction.Cover("env-1", "env-2"), s.action)
     }
+
+    @Test
+    fun `deeply nested JSON fails cleanly instead of overflowing the stack`() {
+        val reply = "[".repeat(100_000) + "]".repeat(100_000)
+        val result = AiSuggestionParser.parse(reply, emptySet())
+        assertTrue(result.isFailure, "Deep nesting should fail, not throw an uncaught error")
+    }
 }
